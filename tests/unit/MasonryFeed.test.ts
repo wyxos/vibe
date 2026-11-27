@@ -170,6 +170,8 @@ describe('MasonryFeed', () => {
     })
     await wrapper.vm.$nextTick()
     await wrapper.vm.$nextTick()
+    flushAnimationFrames()
+    await wrapper.vm.$nextTick()
 
     expect((thumb.element as HTMLElement).style.height).toBe('62.5px')
     expect(thumb.attributes('tabindex')).toBe('-1')

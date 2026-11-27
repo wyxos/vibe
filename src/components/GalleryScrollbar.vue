@@ -38,6 +38,8 @@ const geometry = shallowRef<ScrollbarGeometry>(emptyGeometry)
 const isDragging = shallowRef(false)
 const isInteracting = shallowRef(false)
 const isReady = shallowRef(false)
+// Kept from the last measure so rendering never reads scrollTop and forces layout.
+const scrollPosition = shallowRef(0)
 let dragPointerId: number | null = null
 let dragStartPosition = 0
 let dragStartScrollPosition = 0
@@ -47,6 +49,7 @@ let contentMutationObserver: MutationObserver | null = null
 let contentResizeObserver: ResizeObserver | null = null
 let pendingMeasurement = false
 let viewportResizeObserver: ResizeObserver | null = null
+let contentFrame: number | null = null
 
 const isVisible = computed(() => geometry.value.scrollable && !props.suspended)
 
@@ -91,9 +94,10 @@ function measure(reason: 'content' | 'resize' | 'scroll'): void {
   if (isDragging.value) {
     const scrollElement = props.scrollElement
     if (!scrollElement || geometry.value.maximumScrollPosition <= 0) return
+    scrollPosition.value = scrollElement.scrollTop
     const progress = Math.min(
       1,
-      Math.max(0, scrollElement.scrollTop / geometry.value.maximumScrollPosition),
+      Math.max(0, scrollPosition.value / geometry.value.maximumScrollPosition),
     )
     geometry.value = {
       ...geometry.value,
@@ -103,10 +107,21 @@ function measure(reason: 'content' | 'resize' | 'scroll'): void {
   }
 
   geometry.value = calculateGeometry()
+  scrollPosition.value = props.scrollElement?.scrollTop ?? 0
   if (isReady.value || readyFrame !== null) return
   readyFrame = requestAnimationFrame(() => {
     readyFrame = null
     isReady.value = true
+  })
+}
+
+// Content changes measure once in the next frame, so reading scrollHeight
+// shares that frame's layout instead of forcing an extra one.
+function measureContentSoon(): void {
+  if (contentFrame !== null) return
+  contentFrame = requestAnimationFrame(() => {
+    contentFrame = null
+    measure('content')
   })
 }
 
@@ -206,7 +221,7 @@ function observeContent(element: HTMLElement): void {
   contentResizeObserver?.disconnect()
   if (typeof ResizeObserver === 'undefined') return
 
-  contentResizeObserver = new ResizeObserver(() => measure('content'))
+  contentResizeObserver = new ResizeObserver(measureContentSoon)
   for (const child of element.children) contentResizeObserver.observe(child)
 }
 
@@ -232,7 +247,7 @@ watch(
     if (element && typeof MutationObserver !== 'undefined') {
       contentMutationObserver = new MutationObserver(() => {
         observeContent(element)
-        measure('content')
+        measureContentSoon()
       })
       contentMutationObserver.observe(element, { childList: true })
     }
@@ -243,7 +258,7 @@ watch(
 
 watch(
   () => props.contentSize,
-  () => { void nextTick(() => measure('content')) },
+  measureContentSoon,
 )
 watch(isVisible, (visible) => { if (!visible) endDrag() })
 
@@ -254,6 +269,7 @@ onBeforeUnmount(() => {
   viewportResizeObserver?.disconnect()
   if (interactionTimer !== null) clearTimeout(interactionTimer)
   if (readyFrame !== null) cancelAnimationFrame(readyFrame)
+  if (contentFrame !== null) cancelAnimationFrame(contentFrame)
 })
 </script>
 
@@ -277,7 +293,7 @@ onBeforeUnmount(() => {
       aria-orientation="vertical"
       :aria-valuemax="Math.round(geometry.maximumScrollPosition)"
       aria-valuemin="0"
-      :aria-valuenow="Math.round(scrollElement?.scrollTop ?? 0)"
+      :aria-valuenow="Math.round(scrollPosition)"
       role="scrollbar"
       :style="thumbStyle"
       :tabindex="isVisible ? 0 : -1"

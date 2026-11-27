@@ -20,6 +20,8 @@ import { useMasonryMediaVisibility } from './useMasonryMediaVisibility'
 import { useSettledMasonryFeedLayout } from './useSettledMasonryFeedLayout'
 import { useMasonrySelection } from './useMasonrySelection'
 import { useMasonryScrollMedia } from './useMasonryScrollMedia'
+import { useMasonryMountBatches } from './useMasonryMountBatches'
+import { createStableItemStyles } from './stableItemStyles'
 import { provideCardRegionReveal } from './useCardRegionReveal'
 const MIN_GAP = 6
 const MAX_GAP = 12
@@ -169,6 +171,8 @@ const showLoadMore = computed(() => (
 ))
 
 const viewportIndices = computed(() => new Set(viewportIndexSnapshot.value))
+const mountBatches = useMasonryMountBatches(overscanIndexSnapshot, () => viewportIndices.value)
+const mountedIndexSnapshot = mountBatches.mountedIndices
 const onBackgroundClick = useMasonrySelection(() => props.items, () => viewportIndexSnapshot.value)
 
 const replacement = usePreparedMasonryReplacement(props, {
@@ -182,8 +186,8 @@ const replacement = usePreparedMasonryReplacement(props, {
 })
 const visibleItems = computed(() => {
   const indices = layoutMotionIndices.value.length
-    ? mergeOrderedIndices(overscanIndexSnapshot.value, layoutMotionIndices.value)
-    : overscanIndexSnapshot.value
+    ? mergeOrderedIndices(mountedIndexSnapshot.value, layoutMotionIndices.value)
+    : mountedIndexSnapshot.value
   const active = indices.flatMap((index) => {
     const item = props.items[index]
     const position = masonryLayout.value.items[index]
@@ -247,6 +251,7 @@ function updateIndexSnapshots(): void {
   if (!indexSnapshotsMatch(overscanIndexSnapshot.value, overscan)) {
     overscanIndexSnapshot.value = overscan
   }
+  mountBatches.sync()
 }
 function scheduleIndexSnapshotUpdate(): void {
   if (viewportFrame !== null) return
@@ -269,6 +274,7 @@ useMasonryMediaVisibility({
   scrolling: () => scrolling.value,
   visibleIndices: () => viewportIndexSnapshot.value,
 })
+const stableItemStyle = createStableItemStyles()
 function itemStyle(index: number): CSSProperties {
   const position = masonryLayout.value.items[index]
   const postId = props.items[index]?.postId
@@ -290,12 +296,12 @@ function itemStyle(index: number): CSSProperties {
         ? props.entryDelays.get(postId) ?? 0
         : 0
 
-  return {
+  return stableItemStyle(props.items[index], {
     '--masonry-entry-delay': `${motionDelay}ms`,
     width: `${position.width}px`,
     height: `${position.height}px`,
     transform: `translate3d(${position.x}px, ${position.y + entryOffset}px, 0)`,
-  }
+  })
 }
 
 function measureViewport(): void {
