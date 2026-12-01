@@ -267,6 +267,38 @@ describe('item removal and restoration', () => {
     expect(target.querySelector('.vibe-reel-overlay')).not.toBeNull()
   })
 
+  it('shows a successor appended while the forward page request is still running', async () => {
+    const nextPage = deferred<{ items: VibeItem[]; next: null }>()
+    const vibe: VibeInstance = createVibe({
+      target,
+      initialPage: { items: [item(1)], next: 'next' },
+      loadPage: () => {
+        vibe.appendPage({ current: 'saved', items: [item(2), item(3)], next: 'after-saved' })
+        return nextPage.promise
+      },
+    })
+    instance = vibe
+    await vibe.mount()
+
+    target.querySelector<HTMLElement>('[data-post-id="1"]')?.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, detail: 1 }),
+    )
+    await flushPromises()
+    const removalPromise = vibe.removeItems([1])
+    await vi.advanceTimersByTimeAsync(455)
+    await removalPromise
+    await flushPromises()
+
+    expect(vibe.getState().isLoadingMore).toBe(true)
+    expect(vibe.getState().activeReelPostId).toBe(2)
+    expect(vibe.getState().reelForward.status).toBe('idle')
+    expect(target.textContent).not.toContain('Loading the next media')
+
+    nextPage.resolve({ items: [item(4)], next: null })
+    await flushPromises()
+    expect(vibe.getState().activeReelPostId).toBe(2)
+  })
+
   it('restores a pending active item without moving away from a loaded replacement', async () => {
     const nextPage = deferred<{ items: VibeItem[]; next: null }>()
     instance = createVibe({

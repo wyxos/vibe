@@ -178,7 +178,7 @@ class VibeController implements Omit<VibeInstance, keyof VibeSelectionApi> {
     this.autoScroll.destroy()
     this.fillController.destroy()
     this.cancelRequest()
-    this.reelForward.reset()
+    this.reelForward.destroy()
     this.reelRemoval.reset()
     this.exactMediaRemoval.reset()
     this.itemRemoval.destroy()

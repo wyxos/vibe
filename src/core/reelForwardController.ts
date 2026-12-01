@@ -1,3 +1,5 @@
+import { watch, type WatchHandle } from 'vue'
+
 import type { VibeRuntimeState } from './runtime'
 import type { VibeItem, VibeItemId } from '../types'
 
@@ -20,9 +22,20 @@ export class ReelForwardController {
   private forwardPromise: Promise<void> | null = null
   private forwardVersion = 0
   private readonly state: VibeRuntimeState
+  private readonly stopSuccessorWatcher: WatchHandle
 
   constructor(private readonly options: ReelForwardControllerOptions) {
     this.state = options.state
+    // A successor can arrive before the request that is filling the feed
+    // finishes, for example when the host appends a saved page first.
+    this.stopSuccessorWatcher = watch(
+      () => this.state.reelForward.status === 'idle' || this.state.reelForwardIndex === null
+        ? undefined
+        : this.state.items[this.state.reelForwardIndex]?.postId,
+      (postId) => {
+        if (postId !== undefined) this.activateLoadedSuccessor()
+      },
+    )
   }
 
   start(token: object, postIndex: number, item: VibeItem): void {
@@ -50,6 +63,11 @@ export class ReelForwardController {
     return item
   }
 
+  destroy(): void {
+    this.reset()
+    this.stopSuccessorWatcher()
+  }
+
   reset(): void {
     this.forwardVersion += 1
     this.forward = null
@@ -63,6 +81,17 @@ export class ReelForwardController {
     this.state.nextPageError = null
     this.state.reelForward = { error: null, status: 'loading' }
     return this.startForwardRequest(true)
+  }
+
+  private activateLoadedSuccessor(): boolean {
+    const target = this.forward
+    if (!target || this.state.reelForward.status === 'idle') return false
+    const successor = this.state.items[target.postIndex]
+    if (!successor) return false
+    this.forward = null
+    this.clearState()
+    this.options.onActivate(successor.postId)
+    return true
   }
 
   private clearState(): void {
@@ -100,13 +129,7 @@ export class ReelForwardController {
     if (!target) return
 
     while (this.forward === target && target.version === this.forwardVersion) {
-      const replacement = this.state.items[target.postIndex]
-      if (replacement) {
-        this.forward = null
-        this.clearState()
-        this.options.onActivate(replacement.postId)
-        return
-      }
+      if (this.activateLoadedSuccessor()) return
       if (this.stopAtPaginationBoundary(allowManualPaging)) return
       if (this.state.nextPageError) {
         this.state.reelForward = { error: this.state.nextPageError, status: 'error' }
