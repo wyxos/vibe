@@ -113,6 +113,29 @@ for (const layout of ['reel', 'masonry']) {
   })
 }
 
+for (const scenario of ['video', 'mixed']) {
+  test(`double-click enters and exits reel fullscreen (${scenario})`, async ({ page }) => {
+    await page.goto(`/?scenario=${scenario}&layout=reel&chrome`)
+    const reel = page.locator('.reel-feed')
+    const surface = page.locator('.vibe-surface')
+    const media = reel.locator('[data-post-id="1"] .media-card-media')
+    await expect(media.locator('.media-preview--ready')).toBeVisible()
+    await expect(reel).not.toHaveAttribute('data-resizing')
+    const video = media.locator('video')
+    const paused = async () => await video.count() ? video.evaluate(node => (node as HTMLVideoElement).paused) : null
+    const before = await paused()
+    await media.dblclick()
+    await expect(surface).toHaveAttribute('data-reel-fullscreen', 'true')
+    await expect(reel).not.toHaveAttribute('data-resizing')
+    await media.dblclick()
+    await expect(surface).not.toHaveAttribute('data-reel-fullscreen')
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull()
+    // Outlast the single-click delay so a stray playback toggle would show.
+    await page.waitForTimeout(400)
+    expect(await paused()).toBe(before)
+  })
+}
+
 test('leaving fullscreen restores the selected post in a short embedded reel', async ({ page }) => {
   await page.goto('/?scenario=mixed&layout=reel&chrome')
   await page.locator('#target').evaluate(node => { node.style.height = '360px' })
