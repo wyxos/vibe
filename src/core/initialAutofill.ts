@@ -1,23 +1,20 @@
 import {
   collectFrontendAutofill,
   frontendAutofillRequestLimit,
-  type FrontendAutofillCollection,
+  type FrontendAutofillPage,
 } from './autofill'
 import { startBackendAutofill } from './backendAutofill'
-import { appendUniqueItems } from './page'
-import type { LoadedPageRecord } from './page'
 import type { VibeRuntimeState } from './runtime'
 import type {
   CreateVibeOptions,
-  VibeCursor,
+  VibePageLoader,
 } from '../types'
 
 interface InitialAutofillContext {
   cycleId: string
   isCurrent: () => boolean
-  onCollection: (collection: FrontendAutofillCollection) => void
-  onLastCursor: (cursor: VibeCursor) => void
-  onPages: (pages: readonly LoadedPageRecord[]) => void
+  loadPage: VibePageLoader
+  onPage: (page: FrontendAutofillPage) => void
   options: CreateVibeOptions
   signal: AbortSignal
   state: VibeRuntimeState
@@ -26,9 +23,8 @@ interface InitialAutofillContext {
 export async function autofillInitialPage({
   cycleId,
   isCurrent,
-  onCollection,
-  onLastCursor,
-  onPages,
+  loadPage,
+  onPage,
   options,
   signal,
   state,
@@ -67,17 +63,16 @@ export async function autofillInitialPage({
     return
   }
 
-  const result = await collectFrontendAutofill({
+  const status = await collectFrontendAutofill({
     existingItems: state.items,
     initialCursor: state.next,
-    loadPage: options.loadPage,
+    loadPage,
     maximumRequests: frontendAutofillRequestLimit(autofill, false),
-    onCollection,
     onDelayChange: (delay) => {
       if (isCurrent()) Object.assign(state.autofill, delay)
     },
-    onProgress: (progress) => {
-      if (isCurrent()) Object.assign(state.autofill, progress, { status: 'filling' })
+    onPage: (page) => {
+      if (isCurrent()) onPage(page)
     },
     options: autofill,
     receivedOffset: received,
@@ -85,17 +80,5 @@ export async function autofillInitialPage({
     shouldPause: () => state.loadMoreLocked,
     signal,
   })
-  if (!isCurrent()) return
-
-  state.items = appendUniqueItems(state.items, result.items)
-  state.next = result.next
-  if (result.total !== undefined) state.total = result.total
-  onLastCursor(result.lastCursor)
-  onPages(result.pages)
-  Object.assign(state.autofill, {
-    missing: result.missing,
-    received: result.received,
-    requests: result.requests,
-    status: result.status,
-  })
+  if (isCurrent()) state.autofill.status = status
 }

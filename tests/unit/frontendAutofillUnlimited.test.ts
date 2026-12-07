@@ -133,7 +133,7 @@ describe('unlimited frontend autofill', () => {
     })
   })
 
-  it('commits the buffered batch when cancellation stops collection', async () => {
+  it('keeps the loaded pages when cancellation stops collection', async () => {
     const loadPage = vi.fn()
       .mockResolvedValueOnce({ items: [item(1)], next: 'two' })
       .mockImplementationOnce(({ signal }: { signal: AbortSignal }) => (
@@ -194,7 +194,7 @@ describe('unlimited frontend autofill', () => {
     await mounting
 
     expect(loadPage).toHaveBeenCalledTimes(2)
-    expect(instance.getState().items).toHaveLength(0)
+    expect(instance.getState().items.map(({ postId }) => postId)).toEqual([1])
   })
 
   it('rejects values other than a non-negative integer or unlimited', () => {

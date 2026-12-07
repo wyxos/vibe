@@ -1,5 +1,7 @@
+import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import ReelFeed from '@/components/ReelFeed.vue'
 import {
   createReelAutoAdvanceState,
   updateReelAutoAdvanceState,
@@ -80,5 +82,31 @@ describe('reel auto advance', () => {
       includePostItems: true,
       intervalMs: 2_500,
     })
+  })
+
+  it('keeps the running countdown when later posts are appended', async () => {
+    const items = [item(1), item(2)]
+    const wrapper = mount(ReelFeed, {
+      props: {
+        canRetryEnd: false,
+        hasNext: true,
+        infiniteScroll: true,
+        isLoadingMore: true,
+        items,
+        loadMoreLocked: false,
+        mediaIndices: new Map(),
+        nextPageError: false,
+        previewStates: new Map([['1:0', 'ready']]),
+        reelAutoAdvance: { enabled: true, includePostItems: false, intervalMs: 2_000 },
+        total: null,
+      },
+    })
+    await wrapper.vm.$nextTick()
+    const countdown = wrapper.get('[data-test="reel-auto-advance"]').element
+
+    await wrapper.setProps({ items: [...items, item(3)] })
+
+    expect(wrapper.get('[data-test="reel-auto-advance"]').element).toBe(countdown)
+    wrapper.unmount()
   })
 })

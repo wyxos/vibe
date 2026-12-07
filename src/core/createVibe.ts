@@ -80,6 +80,7 @@ class VibeController implements Omit<VibeInstance, keyof VibeSelectionApi> {
     })
     this.autofillController = new VibeAutofillController({
       cancelRequest: () => this.cancelRequest(!this.pageReplacement?.isActive()),
+      loadIfNearBottom: () => this.surface?.loadIfNearBottom(),
       onLastCursor: (cursor) => this.setCurrentCursor(cursor),
       onPages: (pages) => this.removalReconciliation.recordPages(pages),
       options: options.autofill,
@@ -155,7 +156,7 @@ class VibeController implements Omit<VibeInstance, keyof VibeSelectionApi> {
       state: this.state,
       onActiveReelChange: (postId: VibeItemId) => { if (this.state.reelForward.status === 'idle') this.setActiveReelPost(postId) },
       onCloseReel: () => this.closeMasonryReel(),
-      onLoadMore: () => { void this.loadNext() },
+      onLoadMore: () => { this.autofillController.noteLoadMore(); void this.loadNext() },
       onOpenReel: (postId: VibeItemId) => openMasonryReel(this.state, this.routing, postId),
       onReelInfoSheetChange: (enabled: boolean) => this.setReelInfoSheet(enabled),
       onReelAudioChange: (state: VibeReelAudioState) => this.reelAudio.set(state, true),
@@ -280,6 +281,7 @@ class VibeController implements Omit<VibeInstance, keyof VibeSelectionApi> {
       if (this.pendingRequest !== request) return
       this.pendingRequest = null
       this.state.isLoadingMore = false
+      this.autofillController.continueIfRequested()
     })
   }
   async refresh(): Promise<void> { return this.replaceFeed(this.lastLoadedCursor, 'refresh') }
@@ -453,7 +455,9 @@ class VibeController implements Omit<VibeInstance, keyof VibeSelectionApi> {
     const request = this.fetchPage(cursor, append)
     this.pendingRequest = request
     return request.finally(() => {
-      if (this.pendingRequest === request) this.pendingRequest = null
+      if (this.pendingRequest !== request) return
+      this.pendingRequest = null
+      this.autofillController.continueIfRequested()
     })
   }
   private startInitialAutofill(): Promise<void> {
@@ -465,27 +469,23 @@ class VibeController implements Omit<VibeInstance, keyof VibeSelectionApi> {
     const request = autofillInitialPage({
       cycleId,
       isCurrent: () => requestVersion === this.requestVersion,
-      onCollection: (collection) => this.autofillController.captureCollection(
-        collection, requestVersion === this.requestVersion,
-      ),
-      onLastCursor: (cursor) => this.setCurrentCursor(cursor),
-      onPages: (pages) => this.removalReconciliation.recordPages(pages),
+      loadPage: (request) => this.loadFilteredPage(request),
+      onPage: (page) => this.autofillController.commitPage(page),
       options: this.options,
       signal: abortController.signal,
       state: this.state,
     }).catch((error: unknown) => {
       if (abortController.signal.aborted || requestVersion !== this.requestVersion) return
-      this.autofillController.commitCollection()
       this.state.autofill.error = error
       this.state.autofill.status = 'error'
       this.state.nextPageError = error
     }).finally(() => {
       if (requestVersion !== this.requestVersion) return
-      this.autofillController.clearCollection()
       this.autofillController.syncCountdown()
       this.abortController = null
       this.state.isLoadingMore = false
       if (this.pendingRequest === request) this.pendingRequest = null
+      this.autofillController.continueIfRequested()
     })
     this.pendingRequest = request
     return request

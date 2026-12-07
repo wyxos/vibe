@@ -90,7 +90,7 @@ const activeMediaWaitsForEnd = computed(() => (
 const autoAdvanceKey = computed(() => [
   activePostId.value,
   activeMediaIndex.value,
-  props.items.length,
+  activeIndex.value < props.items.length - 1,
   props.loadMoreLocked,
   props.reelAutoAdvance.enabled,
   props.reelAutoAdvance.includePostItems,

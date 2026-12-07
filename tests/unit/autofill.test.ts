@@ -134,7 +134,7 @@ describe('Vibe autofill', () => {
     })
   })
 
-  it('commits a partial frontend batch on cancellation', async () => {
+  it('keeps appended frontend pages on cancellation', async () => {
     const loadPage = vi.fn()
       .mockResolvedValueOnce({ items: [item(1)], next: 'two' })
       .mockImplementationOnce(({ signal }: { signal: AbortSignal }) => (

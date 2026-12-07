@@ -88,6 +88,15 @@ window.__vibe = createVibe({
     return { items: items(100, 10), next: null, total: initial.length + 10 }
   },
   ...(scenario === 'selection' ? selectionHarness(params) : {}),
+  ...(scenario === 'autofill' ? {
+    autofill: { strategy: 'frontend' as const, pageSize: 12, delayStepMs: 0 },
+    initialPage: undefined,
+    loadPage: async () => {
+      const offset = window.__requests++ * 4
+      await new Promise<void>((resolve) => { window.__resolvePage = resolve })
+      return { items: items(offset + 1, 4), next: `page-${window.__requests + 1}` }
+    },
+  } : {}),
 })
 await window.__vibe.mount()
 document.body.dataset.ready = 'true'

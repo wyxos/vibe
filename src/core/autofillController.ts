@@ -1,7 +1,7 @@
 import {
   cancelAutofill,
   createAutofillState,
-  type FrontendAutofillCollection,
+  type FrontendAutofillPage,
 } from './autofill'
 import { appendUniqueItems } from './page'
 import type { LoadedPageRecord } from './page'
@@ -11,6 +11,7 @@ import type { VibeAutofillOptions, VibeCursor } from '../types'
 
 interface AutofillControllerContext {
   cancelRequest: () => void
+  loadIfNearBottom: () => Promise<void> | undefined
   onLastCursor: (cursor: VibeCursor) => void
   onPages: (pages: readonly LoadedPageRecord[]) => void
   options?: VibeAutofillOptions
@@ -18,9 +19,9 @@ interface AutofillControllerContext {
 }
 
 export class VibeAutofillController {
-  private collection: FrontendAutofillCollection | null = null
   private cycle = 0
   private readonly delayCountdown: RequestDelayCountdown
+  private loadMoreRequested = false
 
   constructor(private readonly context: AutofillControllerContext) {
     this.delayCountdown = new RequestDelayCountdown(
@@ -33,7 +34,8 @@ export class VibeAutofillController {
     const { options, state } = this.context
     if (!options) return ''
 
-    this.clear()
+    this.clearCountdown()
+    this.loadMoreRequested = false
     const cycleId = `vibe-autofill-${Date.now().toString(36)}-${++this.cycle}`
     state.autofill = {
       ...createAutofillState(options, undefined, false),
@@ -46,24 +48,10 @@ export class VibeAutofillController {
   async cancel(): Promise<void> {
     const { cancelRequest, options, state } = this.context
     await cancelAutofill(options, state, cancelRequest)
-    this.commitCollection()
-  }
-
-  captureCollection(collection: FrontendAutofillCollection, isCurrent: boolean): void {
-    if (isCurrent) this.collection = collection
-  }
-
-  private clear(): void {
-    this.delayCountdown.clear()
-    this.collection = null
   }
 
   clearCountdown(): void {
     this.delayCountdown.clear()
-  }
-
-  clearCollection(): void {
-    this.collection = null
   }
 
   syncCountdown(): void {
@@ -75,24 +63,34 @@ export class VibeAutofillController {
     )
   }
 
-  commitCollection(): boolean {
-    const { onLastCursor, options, state } = this.context
-    if (options?.strategy !== 'frontend') return false
+  noteLoadMore(): void {
+    const { autofill } = this.context.state
+    if (autofill.strategy === 'frontend' && autofill.status === 'filling') this.loadMoreRequested = true
+  }
 
-    const collection = this.collection
-    this.collection = null
-    if (!collection) return false
+  // Pages append while autofill runs, so the viewer can reach the bottom before
+  // it ends. No later scroll event would repeat that ignored request.
+  continueIfRequested(): void {
+    const { loadIfNearBottom, state } = this.context
+    const requested = this.loadMoreRequested
+    this.loadMoreRequested = false
+    if (requested && state.infiniteScroll
+      && ['complete', 'exhausted'].includes(state.autofill.status)) void loadIfNearBottom()
+  }
 
-    state.items = appendUniqueItems(state.items, collection.items)
-    onLastCursor(collection.lastCursor)
-    this.context.onPages(collection.pages)
-    state.next = collection.next
-    if (collection.total !== undefined) state.total = collection.total
-    Object.assign(state.autofill, {
-      missing: collection.missing,
-      received: collection.received,
-      requests: collection.requests,
-    })
-    return true
+  commitPage({ items, missing, received, record, requests, total }: FrontendAutofillPage): void {
+    const { onLastCursor, onPages, state } = this.context
+    state.items = appendUniqueItems(state.items, items)
+    onLastCursor(record.cursor)
+    onPages([record])
+    state.next = record.next
+    if (total !== undefined) state.total = total
+    Object.assign(state.autofill, { missing, received, requests })
+    if (state.isLoading) {
+      // The surface hides cards during an initial load. Show this page while
+      // the remaining requests continue as a load-more operation.
+      state.isLoading = false
+      state.isLoadingMore = true
+    }
   }
 }

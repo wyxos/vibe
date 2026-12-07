@@ -49,11 +49,12 @@ export async function performPageRequest({
   if (resumesFrontendAutofill) {
     Object.assign(state.autofill, { error: null, status: 'filling' })
   }
+  let autofillPageCommitted = false
   let pageCommitted = false
 
   try {
     if (autofillOptions?.strategy === 'frontend') {
-      const result = await collectFrontendAutofill({
+      const status = await collectFrontendAutofill({
         existingItems: append ? state.items : [],
         initialCursor: cursor,
         loadPage,
@@ -63,15 +64,13 @@ export async function performPageRequest({
               frontendAutofillRequestLimit(autofillOptions) - resumeProgress.requests,
             )
           : undefined,
-        onCollection: (collection) => autofillController.captureCollection(
-          collection, isCurrent(),
-        ),
         onDelayChange: (delay) => {
           if (isCurrent()) Object.assign(state.autofill, delay)
         },
-        onProgress: (progress) => {
+        onPage: (page) => {
           if (!isCurrent()) return
-          Object.assign(state.autofill, progress, { status: 'filling' })
+          autofillController.commitPage(page)
+          autofillPageCommitted = true
         },
         options: autofillOptions,
         receivedOffset: resumeProgress?.received,
@@ -79,22 +78,7 @@ export async function performPageRequest({
         shouldPause: () => state.loadMoreLocked,
         signal,
       })
-      if (!isCurrent()) return
-
-      state.items = append
-        ? appendUniqueItems(state.items, result.items)
-        : [...result.items]
-      onLastCursor(result.lastCursor)
-      state.next = result.next
-      if (result.total !== undefined) state.total = result.total
-      Object.assign(state.autofill, {
-        missing: result.missing,
-        received: result.received,
-        requests: result.requests,
-        status: result.status,
-      })
-      onPages(result.pages)
-      autofillController.clearCollection()
+      if (isCurrent()) state.autofill.status = status
       return
     }
 
@@ -142,20 +126,16 @@ export async function performPageRequest({
     }
   } catch (error: unknown) {
     if (signal.aborted || !isCurrent()) return
-    const partialCommitted = autofillOptions?.strategy === 'frontend'
-      ? autofillController.commitCollection()
-      : false
     if (autofillOptions) {
       state.autofill.error = error
       state.autofill.status = 'error'
     }
     if (!pageCommitted) {
-      if (append || partialCommitted) state.nextPageError = error
+      if (append || autofillPageCommitted) state.nextPageError = error
       else state.error = error
     }
   } finally {
     if (isCurrent()) {
-      autofillController.clearCollection()
       state.isLoading = false
       state.isLoadingMore = false
     }

@@ -29,33 +29,24 @@ export function frontendAutofillRequestLimit(
   return additionalPages + (includeInitialRequest ? 1 : 0)
 }
 
-export interface FrontendAutofillProgress {
-  missing: number
-  next: VibeCursor
-  received: number
-  requests: number
-}
-
-export interface FrontendAutofillCollection extends FrontendAutofillProgress {
+export interface FrontendAutofillPage {
   items: VibeItem[]
-  lastCursor: VibeCursor
-  pages: LoadedPageRecord[]
+  missing: number
+  received: number
+  record: LoadedPageRecord
+  requests: number
   total?: number
 }
 
-export interface FrontendAutofillResult extends FrontendAutofillCollection {
-  pages: LoadedPageRecord[]
-  status: 'complete' | 'exhausted' | 'paused'
-}
+export type FrontendAutofillStatus = 'complete' | 'exhausted' | 'paused'
 
 interface CollectFrontendAutofillOptions {
   existingItems: readonly VibeItem[]
   initialCursor: VibeCursor
   loadPage: VibePageLoader
   maximumRequests?: number
-  onCollection: (collection: FrontendAutofillCollection) => void
   onDelayChange: (snapshot: RequestDelaySnapshot) => void
-  onProgress: (progress: FrontendAutofillProgress) => void
+  onPage: (page: FrontendAutofillPage) => void
   options: VibeFrontendAutofillOptions
   receivedOffset?: number
   requestOffset?: number
@@ -202,26 +193,21 @@ export async function collectFrontendAutofill({
   initialCursor,
   loadPage,
   maximumRequests: configuredMaximumRequests,
-  onCollection,
   onDelayChange,
-  onProgress,
+  onPage,
   options,
   receivedOffset = 0,
   requestOffset = 0,
   shouldPause = () => false,
   signal,
-}: CollectFrontendAutofillOptions): Promise<FrontendAutofillResult> {
-  const items: VibeItem[] = []
+}: CollectFrontendAutofillOptions): Promise<FrontendAutofillStatus> {
   const knownItems = [...existingItems]
   const seenCursors = new Set<string>()
   const maximumRequests = configuredMaximumRequests
     ?? frontendAutofillRequestLimit(options)
   let cursor = initialCursor
-  let lastCursor = initialCursor
-  let next: VibeCursor = initialCursor
+  let received = receivedOffset
   let requests = 0
-  const pages: LoadedPageRecord[] = []
-  let total: number | undefined
 
   while (requests < maximumRequests) {
     const key = cursorKey(cursor)
@@ -235,74 +221,34 @@ export async function collectFrontendAutofill({
       onChange: onDelayChange,
       signal,
     })
-    if (requests > 0 && shouldPause()) {
-      return {
-        items,
-        lastCursor,
-        missing: Math.max(0, options.pageSize - receivedOffset - items.length),
-        next,
-        pages,
-        received: receivedOffset + items.length,
-        requests: requestOffset + requests,
-        status: 'paused',
-        total,
-      }
-    }
+    if (requests > 0 && shouldPause()) return 'paused'
 
     const page = validatePage(await loadPage({ cursor, signal }))
     requests += 1
-    lastCursor = cursor
-    const combined = appendUniqueItems(knownItems, page.items)
-    const additions = combined.slice(knownItems.length)
-    pages.push({
-      contributionIds: additions.map(({ postId }) => postId),
-      cursor,
-      next: page.next,
-      returnedIds: page.items.map(({ postId }) => postId),
-    })
+    const additions = appendUniqueItems(knownItems, page.items).slice(knownItems.length)
     knownItems.push(...additions)
-    items.push(...additions)
-    next = page.next
-    if (page.total !== undefined) total = page.total
-
-    const progress = {
-      missing: Math.max(0, options.pageSize - receivedOffset - items.length),
-      next,
-      received: receivedOffset + items.length,
+    received += additions.length
+    const missing = Math.max(0, options.pageSize - received)
+    onPage({
+      items: additions,
+      missing,
+      received,
+      record: {
+        contributionIds: additions.map(({ postId }) => postId),
+        cursor,
+        next: page.next,
+        returnedIds: page.items.map(({ postId }) => postId),
+      },
       requests: requestOffset + requests,
-    }
-    onProgress(progress)
-    const collection = {
-      ...progress,
-      items: [...items],
-      lastCursor,
-      pages: [...pages],
-      total,
-    }
-    onCollection(collection)
+      total: page.total,
+    })
 
-    if (progress.missing === 0) {
-      return { ...collection, pages, status: 'complete' }
-    }
-    if (next === null) {
-      return { ...collection, pages, status: 'exhausted' }
-    }
-    if (shouldPause()) {
-      return { ...collection, pages, status: 'paused' }
-    }
+    if (missing === 0) return 'complete'
+    if (page.next === null) return 'exhausted'
+    if (shouldPause()) return 'paused'
 
-    cursor = next
+    cursor = page.next
   }
 
-  return {
-    items,
-    lastCursor,
-    missing: Math.max(0, options.pageSize - receivedOffset - items.length),
-    next,
-    pages,
-    received: receivedOffset + items.length,
-    requests: requestOffset + requests,
-    status: 'exhausted',
-    total,
-  }
+  return 'exhausted'
 }
