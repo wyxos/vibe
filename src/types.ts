@@ -143,6 +143,11 @@ export interface VibeCardRegion {
   height: number
 }
 
+/**
+ * Props for card header and footer components. A component receives only the
+ * props it declares, so it renders again only when one of those changes.
+ * A component that declares no props receives all of them.
+ */
 export interface VibeCardRegionProps {
   index: number
   item: VibeItem

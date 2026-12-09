@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MediaCard from '@/components/MediaCard.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 describe('opt-in card video motion playback', () => {
   let wrapper: VueWrapper | undefined
@@ -8,8 +9,8 @@ describe('opt-in card video motion playback', () => {
 
   async function setup(enabled = true, entering = true) {
     wrapper = mount(MediaCard, { props: {
-      entering, inViewport: true, fetchPriority: 'high', index: 0, layout: 'masonry',
-      loadedCount: 1, mediaIndex: 0, previewState: 'ready', total: null,
+      entering, inViewport: true, fetchPriority: 'high', position: createCardPosition(0, 1), layout: 'masonry',
+      mediaIndex: 0, previewState: 'ready', total: null,
       mediaCard: { pauseVideoDuringTransitions: enabled },
       item: { postId: 1, src: 'https://example.test/video.mp4', type: 'video', width: 640, height: 480, items: [] },
     } })
@@ -99,7 +100,7 @@ describe('opt-in card video motion playback', () => {
     await flushPromises()
     first.cancel()
     void Promise.resolve().then(() => {
-      void wrapper!.setProps({ itemStyle: { transform: 'translate3d(0, 100px, 0)' } })
+      void wrapper!.setProps({ position: createCardPosition(0, 1, { transform: 'translate3d(0, 100px, 0)' }) })
       void wrapper!.vm.$nextTick(() => { animations = [replacement] })
     })
     await flushPromises()

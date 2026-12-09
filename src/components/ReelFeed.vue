@@ -9,6 +9,7 @@ import { transitionReelScroll } from '../core/reelScrollTransition'
 import { useReelPreviewOptions } from '../core/reelPreviews'
 import type { VibeItemId, VibeReelAudioState } from '../types'
 import CardRegion from './CardRegion.vue'
+import { createCardPositions } from './cardPosition'
 import FeedFooter from './FeedFooter.vue'
 import MediaCard from './MediaCard.vue'
 import ReelAutoAdvanceProgress from './ReelAutoAdvanceProgress.vue'
@@ -114,6 +115,9 @@ const showAutoAdvance = computed(() => (
   && !activeMediaWaitsForEnd.value
 ))
 const showLoadMore = computed(() => !props.infiniteScroll || props.items.length <= 1)
+const cardPosition = createCardPositions()
+const activePositionKey = {}
+const activePosition = (index: number, loadedCount: number) => cardPosition(activePositionKey, index, loadedCount)
 function itemStyle(index: number): CSSProperties {
   return { gridColumn: '1', gridRow: `${(previewJump.layers.value.includes(index) ? activeIndex.value : index) + 1}` }
 }
@@ -382,10 +386,9 @@ defineExpose({
     data-layout-mode="reel">
     <CardRegion
       v-if="cardHeader && activeItem && reelForward.status === 'idle'"
-      :index="activeIndex"
       :item="activeItem"
       layout="reel"
-      :loaded-count="items.length"
+      :position="activePosition(activeIndex, items.length)"
       :media-index="activeMediaIndex"
       :media-source="mediaSource"
       placement="header"
@@ -424,12 +427,10 @@ defineExpose({
             class="reel-item" :data-reel-index="index" :data-preview-layer="previewJump.layers.value.includes(index) || undefined"
             :entering="false"
             :fetch-priority="fetchPriority"
-            :index="index"
             :item="item"
-            :item-style="itemStyle(index)"
+            :position="cardPosition(item, index, items.length, itemStyle(index))"
             :media-card="mediaCard"
             layout="reel"
-            :loaded-count="items.length"
             :media-index="mediaIndices.get(item.postId) ?? 0"
             :media-source="mediaSource"
             :preview-state="previewStates.get(mediaStateKey(
@@ -477,10 +478,9 @@ defineExpose({
 
     <CardRegion
       v-if="cardFooter && activeItem && reelForward.status === 'idle'"
-      :index="activeIndex"
       :item="activeItem"
       layout="reel"
-      :loaded-count="items.length"
+      :position="activePosition(activeIndex, items.length)"
       :media-index="activeMediaIndex"
       :media-source="mediaSource"
       placement="footer"

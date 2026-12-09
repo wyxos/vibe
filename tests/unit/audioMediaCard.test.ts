@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import MediaCard from '@/components/MediaCard.vue'
 import type { VibeItem } from '@/index'
+import { createCardPosition } from '@/components/cardPosition'
 
 function audioItem(postId: number, cover = true): VibeItem {
   return {
@@ -28,10 +29,9 @@ function cardProps(item: VibeItem, layout: 'masonry' | 'reel') {
     active: true,
     entering: false,
     fetchPriority: 'high' as const,
-    index: 0,
+    position: createCardPosition(0, 1),
     item,
     layout,
-    loadedCount: 1,
     mediaIndex: 0,
     previewState: 'ready' as const,
     total: null,

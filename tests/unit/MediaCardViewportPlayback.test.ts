@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import MediaCard from '@/components/MediaCard.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 function props() {
   return {
@@ -9,7 +10,7 @@ function props() {
     entering: false,
     fetchPriority: 'low' as const,
     inViewport: false,
-    index: 0,
+    position: createCardPosition(0, 1),
     item: {
       postId: 15,
       src: 'https://example.com/15.mp4',
@@ -23,7 +24,6 @@ function props() {
       items: [],
     },
     layout: 'masonry' as const,
-    loadedCount: 1,
     mediaIndex: 0,
     previewState: 'ready' as const,
     total: null,

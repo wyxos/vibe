@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import MediaCard from '@/components/MediaCard.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 describe('paused native clock synchronization', () => {
   let wrapper: VueWrapper | undefined
@@ -11,8 +12,8 @@ describe('paused native clock synchronization', () => {
     let controlsUpdates = 0
     wrapper = mount(MediaCard, {
       props: {
-        entering: false, inViewport: true, fetchPriority: 'high', index: 0, layout: 'masonry',
-        loadedCount: 1, mediaIndex: 0, previewState: 'ready', total: null,
+        entering: false, inViewport: true, fetchPriority: 'high', position: createCardPosition(0, 1), layout: 'masonry',
+        mediaIndex: 0, previewState: 'ready', total: null,
         mediaCard: { pauseVideoDuringTransitions: true, videoMuted: true },
         item: { postId: 1, src: 'https://example.test/video.mp4', type: 'video', width: 640, height: 480, items: [] },
       },

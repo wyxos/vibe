@@ -5,6 +5,7 @@ import { effectScope, nextTick, ref, shallowRef, watch } from 'vue'
 import MediaCard from '@/components/MediaCard.vue'
 import { useMediaLoading } from '@/components/useMediaLoading'
 import type { VibeLayout } from '@/types'
+import { createCardPosition } from '@/components/cardPosition'
 
 /** Model a slow start: load() cancels an unresolved native play() request. */
 function deferredPlayback() {
@@ -50,10 +51,9 @@ function card(layout: VibeLayout) {
       entering: false,
       fetchPriority: 'low',
       inViewport: false,
-      index: 0,
+      position: createCardPosition(0, 1),
       item: { postId: 1, src: '/synthetic.mp4', width: 320, height: 180, items: [] },
       layout,
-      loadedCount: 1,
       mediaIndex: 0,
       previewState: 'ready',
       total: null,

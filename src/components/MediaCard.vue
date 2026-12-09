@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, Disc3 } from 'lucide-vue-next'
-import { computed, nextTick, shallowRef, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, shallowRef, watch } from 'vue'
 import SelectionCardControls from './SelectionCardControls.vue'
 import { useSelectionContext } from './useSelectionContext'
 import {
@@ -27,6 +27,7 @@ import type {
   VibeReelAudioState,
 } from '../types'
 import CardRegion from './CardRegion.vue'
+import { useCardPositionBinding, type CardPosition } from './cardPosition'
 import MediaError from './MediaError.vue'
 import MediaControlsLayer from './MediaControlsLayer.vue'
 import MediaContextOverlay from './MediaContextOverlay.vue'
@@ -49,16 +50,14 @@ const props = defineProps<{
   entering: boolean
   fetchPriority: 'high' | 'low'
   inViewport?: boolean
-  index: number
   item: VibeItem
-  itemStyle?: CSSProperties
   interactive?: boolean
   leaving?: boolean
   layout: VibeLayout
-  loadedCount: number
   mediaIndex: number
   mediaCard?: VibeMediaCardOptions
   mediaSource?: VibeMediaSource
+  position: CardPosition
   preparing?: boolean
   previewState: MediaPreviewState
   reelControlsTarget?: HTMLElement | null
@@ -152,6 +151,7 @@ const { blocked: videoMotionBlocked, element: cardElement } = useCardVideoMotion
   entering: () => props.entering, preparing: () => props.preparing === true, leaving: () => props.leaving === true,
   identity: () => `${props.item.postId}:${normalizedMediaIndex.value}:${mediaSrc.value}`,
 })
+const positionBinding = useCardPositionBinding(cardElement, () => props.position, () => props.layout !== 'reel')
 const {
   currentTime: timedMediaCurrentTime,
   duration: timedMediaDuration,
@@ -271,7 +271,7 @@ watch(
         || cardHeader?.background === 'transparent'
         || cardFooter?.background === 'transparent',
     }"
-    :style="itemStyle"
+    :style="positionBinding.style()" :data-feed-index="positionBinding.feedIndex()"
     :aria-hidden="leaving || preparing || undefined"
     :aria-busy="effectivePreviewState === 'loading' || retrying"
     :inert="leaving || preparing || undefined"
@@ -281,13 +281,12 @@ watch(
     @keydown.enter="activate(interactive && !usesSeparateActivator, 'keyboard')"
     @keydown.space.prevent="activate(interactive && !usesSeparateActivator, 'keyboard')"
   >
-    <SelectionCardControls v-if="selection && layout !== 'reel' && !preparing" :post-id="item.postId" :header-height="layout === 'list' ? undefined : cardHeader?.height" />
+    <SelectionCardControls v-if="selection && layout !== 'reel' && !preparing" :item="item" :header-height="layout === 'list' ? undefined : cardHeader?.height" />
     <div class="media-card-content">
       <CardRegion
         v-if="cardHeader"
-        :index="index" :item="item"
+        :position="position" :item="item"
         :layout="layout"
-        :loaded-count="loadedCount"
         :media-index="normalizedMediaIndex"
         :media-source="mediaSource"
         placement="header" :defer-mount="!regionsReady"
@@ -485,10 +484,9 @@ watch(
 
       <CardRegion
         v-if="cardFooter"
-        :index="index"
+        :position="position"
         :item="item"
         :layout="layout"
-        :loaded-count="loadedCount"
         :media-index="normalizedMediaIndex"
         :media-source="mediaSource" placement="footer" :defer-mount="!regionsReady"
         :region="cardFooter"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useCardChromeSelection } from './cardChromeSelection'
+import { declaredRegionProps, type CardPosition } from './cardPosition'
 
 import {
   clampMediaIndex,
@@ -9,6 +10,7 @@ import {
 } from '../core/mediaAsset'
 import type {
   VibeCardRegion,
+  VibeCardRegionProps,
   VibeCardChromeStyle,
   VibeItem,
   VibeLayout,
@@ -16,13 +18,12 @@ import type {
 } from '../types'
 
 const props = defineProps<{
-  index: number
   item: VibeItem
   layout: VibeLayout
-  loadedCount: number
   mediaIndex: number
   mediaSource?: VibeMediaSource
   placement: 'footer' | 'header'
+  position: CardPosition
   region: VibeCardRegion
   deferMount?: boolean
   style?: VibeCardChromeStyle
@@ -37,6 +38,26 @@ const mediaItems = computed(() => mediaAssets(props.item))
 const mediaItem = computed(() => (
   mediaAssetAt(props.item, normalizedMediaIndex.value)
 ))
+const declared = computed(() => declaredRegionProps(props.region.component))
+// Read each value only when the region declares it, so this region renders
+// again only when something it shows changes.
+const regionProps = computed(() => {
+  const accepted = declared.value
+  const values: Partial<VibeCardRegionProps> = {}
+  const add = <K extends keyof VibeCardRegionProps>(name: K, value: () => VibeCardRegionProps[K]) => {
+    if (!accepted || accepted.has(name)) values[name] = value()
+  }
+  add('index', () => props.position.index)
+  add('item', () => props.item)
+  add('layout', () => props.layout)
+  add('loadedCount', () => props.position.loadedCount)
+  add('mediaCount', () => mediaItems.value.length)
+  add('mediaIndex', () => normalizedMediaIndex.value)
+  add('mediaItem', () => mediaItem.value)
+  add('mediaSource', () => props.mediaSource ?? 'preview')
+  add('total', () => props.total)
+  return values
+})
 const chromeStyle = computed(() => ({
   height: `${props.region.height}px`,
   paddingBlock: props.style?.paddingY === undefined
@@ -68,15 +89,7 @@ const background = computed(() => (
     <component
       v-if="!deferMount || !region.deferMountDuringScroll"
       :is="region.component"
-      :index="index"
-      :item="item"
-      :layout="layout"
-      :loaded-count="loadedCount"
-      :media-count="mediaItems.length"
-      :media-index="normalizedMediaIndex"
-      :media-item="mediaItem"
-      :media-source="mediaSource ?? 'preview'"
-      :total="total"
+      v-bind="regionProps"
     />
   </div>
 </template>

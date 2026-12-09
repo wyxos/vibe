@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createVibe } from '@/index'
 import CardRegion from '@/components/CardRegion.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 describe('card region options', () => {
   it('rejects unsupported background values at runtime', () => {
@@ -34,10 +35,9 @@ describe('card region options', () => {
     }
     const wrapper = mount(CardRegion, {
       props: {
-        index: 0,
+        position: createCardPosition(0, 1),
         item,
         layout: 'masonry',
-        loadedCount: 1,
         mediaIndex: 0,
         placement: 'header',
         region: { component: Region, height: 32 },

@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import CardRegion from '@/components/CardRegion.vue'
 import MediaCard from '@/components/MediaCard.vue'
 import { useCardRegionReveal } from '@/components/useCardRegionReveal'
+import { createCardPosition } from '@/components/cardPosition'
 
 afterEach(() => vi.unstubAllGlobals())
 const item = { postId: 1, src: '/image.jpg', width: 400, height: 600, items: [] }
@@ -14,7 +15,7 @@ const Region = defineComponent({
     const region = { component: Child, height: 40, deferMountDuringScroll: props.deferred }
     const reveal = useCardRegionReveal(reactive({ get layout() { return props.layout }, get scrolling() { return props.scrolling },
       get autoScrolling() { return props.autoScrolling }, cardHeader: region }))
-    return () => h(CardRegion, { index: 0, item, layout: props.layout, loadedCount: 1, mediaIndex: 0, total: 1,
+    return () => h(CardRegion, { position: createCardPosition(0, 1), item, layout: props.layout, mediaIndex: 0, total: 1,
       placement: props.placement, region, deferMount: !reveal.regionsReady.value,
       'data-media-reveal': String(reveal.canRevealMedia.value) })
   },
@@ -96,7 +97,7 @@ it('reveals a ready preview with its deferred footer while an opted-out header s
   vi.stubGlobal('requestAnimationFrame', (callback: () => void) => { reveal = callback; return 1 })
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   const wrapper = mount(MediaCard, { props: {
-    item, layout: 'masonry', index: 0, loadedCount: 1, mediaIndex: 0, total: 1,
+    item, layout: 'masonry', position: createCardPosition(0, 1), mediaIndex: 0, total: 1,
     previewState: 'ready', entering: false, fetchPriority: 'high', scrolling: true,
     cardHeader: { component: Child, height: 30 },
     cardFooter: { component: Child, height: 40, deferMountDuringScroll: true },

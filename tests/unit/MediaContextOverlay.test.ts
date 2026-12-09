@@ -3,6 +3,7 @@ import { defineComponent, h, markRaw } from 'vue'
 import { describe, expect, it } from 'vitest'
 
 import MediaCard from '@/components/MediaCard.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 describe('MediaContextOverlay', () => {
   it('renders an optional contextual overlay across media states', async () => {
@@ -18,7 +19,7 @@ describe('MediaContextOverlay', () => {
         active: true,
         entering: false,
         fetchPriority: 'high',
-        index: 0,
+        position: createCardPosition(0, 1),
         item: {
           postId: 10,
           src: 'https://example.com/original.jpg',
@@ -29,7 +30,6 @@ describe('MediaContextOverlay', () => {
           }],
         },
         layout: 'reel',
-        loadedCount: 1,
         mediaCard: { overlay: { component: Overlay } },
         mediaIndex: 0,
         previewState: 'loading',

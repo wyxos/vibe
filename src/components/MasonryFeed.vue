@@ -21,7 +21,7 @@ import { useSettledMasonryFeedLayout } from './useSettledMasonryFeedLayout'
 import { useMasonrySelection } from './useMasonrySelection'
 import { useMasonryScrollMedia } from './useMasonryScrollMedia'
 import { useMasonryMountBatches } from './useMasonryMountBatches'
-import { createStableItemStyles } from './stableItemStyles'
+import { createCardPositions } from './cardPosition'
 import { provideCardRegionReveal } from './useCardRegionReveal'
 const MIN_GAP = 6
 const MAX_GAP = 12
@@ -274,7 +274,7 @@ useMasonryMediaVisibility({
   scrolling: () => scrolling.value,
   visibleIndices: () => viewportIndexSnapshot.value,
 })
-const stableItemStyle = createStableItemStyles()
+const cardPosition = createCardPositions()
 function itemStyle(index: number): CSSProperties {
   const position = masonryLayout.value.items[index]
   const postId = props.items[index]?.postId
@@ -296,12 +296,12 @@ function itemStyle(index: number): CSSProperties {
         ? props.entryDelays.get(postId) ?? 0
         : 0
 
-  return stableItemStyle(props.items[index], {
+  return {
     '--masonry-entry-delay': `${motionDelay}ms`,
     width: `${position.width}px`,
     height: `${position.height}px`,
     transform: `translate3d(${position.x}px, ${position.y + entryOffset}px, 0)`,
-  })
+  }
 }
 
 function measureViewport(): void {
@@ -438,7 +438,6 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
           v-for="({ fetchPriority, item, index, preparing, preparedStyle }) in visibleItems"
           :key="item.postId"
           class="masonry-item"
-          :data-feed-index="index"
           :preparing="preparing"
           :entering="!preparing && enteringPostIds.has(item.postId)"
           :leaving="leavingPostIds.has(item.postId)"
@@ -449,12 +448,10 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
           :defer-media="scrolling || (!preparing && !viewportIndices.has(index))" :scrolling="scrolling"
           :auto-scrolling="state?.autoScroll.enabled && !state.autoScroll.paused"
           :in-viewport="!scrolling && !preparing && viewportIndices.has(index)"
-          :index="index"
           :item="item"
-          :item-style="preparing ? preparedStyle : itemStyle(index)"
+          :position="cardPosition(item, index, items.length, preparing ? preparedStyle : itemStyle(index))"
           :interactive="!preparing"
           :layout="feedLayout"
-          :loaded-count="items.length"
           :media-index="mediaIndices.get(item.postId) ?? 0"
           :preview-state="replacement.previewState(item.postId, mediaIndices.get(item.postId) ?? 0)"
           :total="total"

@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import MediaCard from '@/components/MediaCard.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 describe('animated media contract', () => {
   it.each(['gif', 'webp', 'apng'])(
@@ -14,7 +15,7 @@ describe('animated media contract', () => {
           active: true,
           entering: false,
           fetchPriority: 'high',
-          index: 0,
+          position: createCardPosition(0, 1),
           item: {
             height: 960,
             items: [],
@@ -24,7 +25,6 @@ describe('animated media contract', () => {
             width: 640,
           },
           layout: 'masonry',
-          loadedCount: 1,
           mediaIndex: 0,
           previewState: 'ready',
           total: null,

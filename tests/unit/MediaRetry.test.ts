@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, markRaw } from 'vue'
 
 import MediaCard from '@/components/MediaCard.vue'
+import { createCardPosition } from '@/components/cardPosition'
 
 function mediaAsset(name: string) {
   return {
@@ -22,7 +23,7 @@ function props() {
     active: true,
     entering: false,
     fetchPriority: 'high' as const,
-    index: 0,
+    position: createCardPosition(0, 1),
     interactive: true,
     item: {
       postId: 10,
@@ -30,7 +31,6 @@ function props() {
       items: [],
     },
     layout: 'reel' as const,
-    loadedCount: 1,
     mediaIndex: 0,
     previewState: 'error' as const,
     total: null,
