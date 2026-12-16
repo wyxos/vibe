@@ -348,7 +348,7 @@ describe('MasonryFeed', () => {
     expect(wrapper.emitted('loadMore')).toEqual([[]])
   })
 
-  it('reports ready media and automatic pagination only at the settled viewport', async () => {
+  it('reports ready media at the settled viewport and requests pagination during the gesture', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     galleryClientHeight = 450
     const items = Array.from({ length: 12 }, (_, index) => feedItem(index + 1))
@@ -371,19 +371,14 @@ describe('MasonryFeed', () => {
     }
 
     await wheelTo(1400)
+    expect(wrapper.emitted('loadMore')).toEqual([[]])
     await wheelTo(890)
     expect(wrapper.emitted('visible')).toBeUndefined()
     expect(wrapper.emitted('fullyVisible')).toBeUndefined()
-    expect(wrapper.emitted('loadMore')).toBeUndefined()
 
     await vi.advanceTimersByTimeAsync(160)
     expect(wrapper.emitted('visible')).toEqual([[7, 0]])
     expect(wrapper.emitted('fullyVisible')).toEqual([[7, 0]])
-    expect(wrapper.emitted('loadMore')).toBeUndefined()
-
-    await wheelTo(1400)
-    expect(wrapper.emitted('loadMore')).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(160)
     expect(wrapper.emitted('loadMore')).toEqual([[]])
     wrapper.unmount()
   })

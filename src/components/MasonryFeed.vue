@@ -47,7 +47,7 @@ const galleryElement = shallowRef<HTMLElement | null>(null)
 const galleryId = `vibe-masonry-${useId()}`
 provideCardRegionReveal()
 const masonryElement = shallowRef<HTMLElement | null>(null)
-const { scrolling, onScrollbarDragChange, onScrollIntent, recordScroll } = useMasonryScrollMedia(galleryElement, settleViewport)
+const { scrolling, onScrollbarDragChange, onScrollIntent, recordScroll } = useMasonryScrollMedia(galleryElement, measureViewport)
 watch(scrolling, (active) => emit('scrollChange', active), { flush: 'sync' })
 const masonryWidth = shallowRef(0)
 const masonryGap = shallowRef(MIN_GAP)
@@ -62,7 +62,6 @@ let masonryResizeObserver: ResizeObserver | null = null
 let galleryResizeObserver: ResizeObserver | null = null
 let resizeFrame: number | null = null
 let viewportFrame: number | null = null
-let checkPaginationOnSettle = false
 const feedLayout = computed(() => props.state?.layout === 'list' ? 'list' : 'masonry')
 const masonryLayoutOptions = computed(() => {
   const additionalHeight = (props.cardHeader?.height ?? 0) + (props.cardFooter?.height ?? 0)
@@ -341,16 +340,10 @@ function onScroll(event: Event): void {
   loadIfNearBottom()
 }
 function loadIfNearBottom(): void {
+  // Request the next page during a gesture; only media and host callbacks wait for the scroll to settle.
   if (!props.infiniteScroll || props.loadMoreLocked || Date.now() < suppressAutomaticLoadUntil) return
-  if (scrolling.value) { checkPaginationOnSettle = true; return }
   const element = galleryElement.value
   if (element && isNearFeedBottom(element, props.masonry?.loadMoreThresholdPx)) emit('loadMore')
-}
-function settleViewport(): void {
-  measureViewport()
-  if (!checkPaginationOnSettle) return
-  checkPaginationOnSettle = false
-  loadIfNearBottom()
 }
 watch(() => props.items.length, (count, previous) => {
   if (count > 0 && count < previous) {
