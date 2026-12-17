@@ -65,6 +65,8 @@ interface VibeAutoScrollControllerOptions {
 export class VibeAutoScrollController {
   private frame: number | null = null
   private lastTimestamp: number | null = null
+  /** Unrounded position: browsers round scrollTop to whole pixels. */
+  private position: number | null = null
   private mounted = false
 
   constructor(private readonly options: VibeAutoScrollControllerOptions) {}
@@ -114,6 +116,7 @@ export class VibeAutoScrollController {
     const element = state.paused ? null : this.options.getScrollElement()
     if (!element) {
       this.lastTimestamp = null
+      this.position = null
       this.schedule()
       return
     }
@@ -123,11 +126,18 @@ export class VibeAutoScrollController {
         MAX_FRAME_DELTA_MS,
         Math.max(0, timestamp - this.lastTimestamp),
       )
-      const maximumScrollTop = Math.max(0, element.scrollHeight - element.clientHeight)
-      element.scrollTop = Math.min(
-        maximumScrollTop,
-        element.scrollTop + state.speedPxPerSecond * elapsed / 1_000,
-      )
+      // Adding a sub-pixel step to the rounded scrollTop stalls below half a
+      // pixel per frame and moves one pixel per frame up to 1.5, so the speed
+      // would follow the refresh rate. Accumulate the exact position instead
+      // and adopt the element's position after user scrolling, anchoring or
+      // the browser's clamp at the end.
+      const current = element.scrollTop
+      if (this.position === null || Math.abs(current - Math.round(this.position)) > 1) {
+        this.position = current
+      }
+      this.position += state.speedPxPerSecond * elapsed / 1_000
+      const next = Math.round(this.position)
+      if (next !== Math.round(current)) element.scrollTop = next
     }
     this.lastTimestamp = timestamp
     this.schedule()
@@ -145,5 +155,6 @@ export class VibeAutoScrollController {
     }
     this.frame = null
     this.lastTimestamp = null
+    this.position = null
   }
 }

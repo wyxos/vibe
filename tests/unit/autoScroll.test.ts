@@ -119,11 +119,48 @@ describe('auto scroll', () => {
     controller.setSpeed(1)
     expect(state.speedPxPerSecond).toBe(30)
     runFrames(1_100)
-    expect(element.scrollTop).toBe(19.5)
+    expect(element.scrollTop).toBe(20)
 
     controller.setEnabled(false)
     expect(state).toMatchObject({ enabled: false, paused: false })
     expect(frames.size).toBe(0)
+    controller.destroy()
+  })
+
+  it.each([
+    { speed: 20, hz: 240, expected: 20 },
+    { speed: 80, hz: 144, expected: 80 },
+    { speed: 240, hz: 60, expected: 240 },
+  ])('keeps $speed px/s at $hz Hz although the browser rounds scrollTop', ({ speed, hz, expected }) => {
+    let top = 0
+    const writes: number[] = []
+    const element = {
+      get scrollTop() { return top },
+      set scrollTop(value: number) { writes.push(value); top = Math.round(value) },
+    } as HTMLElement
+    const state = createAutoScrollState({ minSpeedPxPerSecond: 10, maxSpeedPxPerSecond: 300, speedPxPerSecond: speed })
+    const controller = new VibeAutoScrollController({ getScrollElement: () => element, state })
+    controller.mount()
+    controller.setEnabled(true)
+    for (let frame = 0; frame <= hz; frame++) runFrames(frame * 1_000 / hz)
+    expect(Math.abs(top - expected)).toBeLessThanOrEqual(1)
+    // Whole-pixel writes only, so no write is lost to rounding.
+    expect(writes.every(Number.isInteger)).toBe(true)
+    controller.destroy()
+  })
+
+  it('continues from where the user scrolled during auto-scroll', () => {
+    const element = { scrollTop: 0 } as HTMLElement
+    const state = createAutoScrollState({ speedPxPerSecond: 100 })
+    const controller = new VibeAutoScrollController({ getScrollElement: () => element, state })
+    controller.mount()
+    controller.setEnabled(true)
+    runFrames(0)
+    runFrames(100)
+    expect(element.scrollTop).toBe(10)
+    element.scrollTop = 500
+    runFrames(200)
+    expect(element.scrollTop).toBe(510)
     controller.destroy()
   })
 
@@ -176,7 +213,7 @@ describe('auto scroll', () => {
     vibe.setAutoScroll(true)
     runFrames(0)
     runFrames(100)
-    expect(masonry.scrollTop).toBe(7.5)
+    expect(masonry.scrollTop).toBe(8)
     expect(vibe.getState().autoScroll).toMatchObject({
       enabled: true,
       paused: false,
@@ -189,13 +226,13 @@ describe('auto scroll', () => {
     await flushPromises()
     expect(vibe.getState().reelOrigin).toBe('masonry')
     runFrames(200)
-    expect(masonry.scrollTop).toBe(7.5)
+    expect(masonry.scrollTop).toBe(8)
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     runFrames(300)
     runFrames(400)
-    expect(masonry.scrollTop).toBe(15)
+    expect(masonry.scrollTop).toBe(16)
 
     vibe.destroy()
     target.remove()
