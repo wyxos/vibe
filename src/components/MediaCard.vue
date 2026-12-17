@@ -249,9 +249,10 @@ watch(audioCoverIdentity, () => {
   audioCoverFailed.value = false
 })
 watch(
-  [isAudio, () => props.layout, visibleAudioCover],
-  ([audio, layout, cover]) => {
-    if (audio && layout !== 'reel' && !cover) void nextTick(() => markSourceReady())
+  [isAudio, () => props.layout, visibleAudioCover, sourceIdentity],
+  ([audio, layout, cover, identity]) => {
+    // A deferred disc fallback has no load event when it enters the viewport.
+    if (identity && audio && layout !== 'reel' && !cover) void nextTick(() => markSourceReady())
   },
   { immediate: true },
 )

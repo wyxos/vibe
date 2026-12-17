@@ -41,6 +41,23 @@ function cardProps(item: VibeItem, layout: 'masonry' | 'reel') {
 describe('audio media cards', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it('keeps a coverless card ready when deferred loading ends after scrolling', async () => {
+    vi.useFakeTimers()
+    const card = mount(MediaCard, {
+      props: { ...cardProps(audioItem(1, false), 'masonry'), deferMedia: true },
+    })
+    try {
+      await card.setProps({ deferMedia: false })
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(card.emitted('error')).toBeUndefined()
+      expect(card.get('.media-audio-fallback svg').exists()).toBe(true)
+      expect(card.find('.media-error').exists()).toBe(false)
+    } finally {
+      card.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('renders cover art without creating a playback element in masonry', () => {
     const wrapper = mount(MediaCard, {
       props: cardProps(audioItem(1), 'masonry'),
