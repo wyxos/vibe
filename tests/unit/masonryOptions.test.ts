@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_MASONRY_MIN_COLUMN_WIDTH,
+  resolveMasonryAutoScrollMedia,
   resolveMasonryMinColumnWidth,
   resolveMasonryOverscan,
   resolveMasonryScrollMedia,
@@ -39,6 +40,13 @@ describe('masonry options', () => {
       .toEqual({ pauseVideos: false, deferMediaLoading: true })
     expect(() => validateMasonryOptions({ duringScroll: { deferMediaLoading: 'no' as unknown as boolean } }))
       .toThrow('Vibe masonry duringScroll.deferMediaLoading must be a boolean.')
+  })
+  it('plays only fully visible videos during auto-scroll unless turned off', () => {
+    expect(resolveMasonryAutoScrollMedia(undefined)).toEqual({ fullyVisibleVideosOnly: true })
+    expect(resolveMasonryAutoScrollMedia({ duringAutoScroll: { fullyVisibleVideosOnly: false } }))
+      .toEqual({ fullyVisibleVideosOnly: false })
+    expect(() => validateMasonryOptions({ duringAutoScroll: { fullyVisibleVideosOnly: 1 as unknown as boolean } }))
+      .toThrow('Vibe masonry duringAutoScroll.fullyVisibleVideosOnly must be a boolean.')
   })
 
   it('resolves an opt-in minimum column width without changing the default', () => {

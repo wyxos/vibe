@@ -14,11 +14,21 @@ export interface VibeMasonryScrollMediaOptions {
   deferMediaLoading?: boolean
 }
 
+export interface VibeMasonryAutoScrollMediaOptions {
+  /**
+   * Play only videos whose card is fully in view while auto-scroll runs.
+   * Partly visible videos keep loading but wait on their current frame. Defaults to true.
+   */
+  fullyVisibleVideosOnly?: boolean
+}
+
 export interface VibeMasonryOptions {
   /** Extra scrollable space after the cards, in CSS pixels. Defaults to zero. */
   bottomSpacePx?: number
   /** Media behavior during wheel, touch, keyboard and scrollbar scrolling. Auto-scroll is unaffected. */
   duringScroll?: VibeMasonryScrollMediaOptions
+  /** Media behavior while auto-scroll runs. */
+  duringAutoScroll?: VibeMasonryAutoScrollMediaOptions
   /** Remaining scroll distance that triggers pagination. Defaults to 240. */
   loadMoreThresholdPx?: number
   minColumnWidth?: number
@@ -42,6 +52,12 @@ export function resolveMasonryScrollMedia(
     pauseVideos: options?.duringScroll?.pauseVideos ?? true,
     deferMediaLoading: options?.duringScroll?.deferMediaLoading ?? true,
   }
+}
+
+export function resolveMasonryAutoScrollMedia(
+  options: VibeMasonryOptions | undefined,
+): Required<VibeMasonryAutoScrollMediaOptions> {
+  return { fullyVisibleVideosOnly: options?.duringAutoScroll?.fullyVisibleVideosOnly ?? true }
 }
 
 export function resolveMasonryOverscan(
@@ -76,6 +92,11 @@ export function validateMasonryOptions(options?: VibeMasonryOptions): void {
     if (value !== undefined && typeof value !== 'boolean') {
       throw new TypeError(`Vibe masonry duringScroll.${property} must be a boolean.`)
     }
+  }
+
+  const fullyVisibleVideosOnly = options?.duringAutoScroll?.fullyVisibleVideosOnly
+  if (fullyVisibleVideosOnly !== undefined && typeof fullyVisibleVideosOnly !== 'boolean') {
+    throw new TypeError('Vibe masonry duringAutoScroll.fullyVisibleVideosOnly must be a boolean.')
   }
 
   const overscan = options?.overscan

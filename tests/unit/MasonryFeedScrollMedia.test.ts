@@ -100,4 +100,39 @@ describe('MasonryFeed media during user scrolling', () => {
     expect(wrapper.emitted('scrollChange')).toEqual([[true]])
     wrapper.unmount()
   })
+
+  async function autoScrollFeed(masonry?: VibeMasonryOptions, enabled = true) {
+    const state = { layout: 'masonry', autoScroll: { enabled, paused: false } } as never
+    const wrapper = mount(MasonryFeed, { props: { ...props(masonry), state } })
+    await wrapper.vm.$nextTick()
+    frames.splice(0).forEach(frame => frame(16))
+    await wrapper.vm.$nextTick()
+    const visibleCards = wrapper.findAllComponents(MediaCard)
+      .filter(card => card.props('fetchPriority') === 'high')
+    return { wrapper, visibleCards }
+  }
+
+  it('plays only fully visible videos while auto-scroll runs', async () => {
+    const { wrapper, visibleCards } = await autoScrollFeed()
+    const playing = visibleCards.filter(card => card.props('inViewport') === true)
+    // Two 320 px rows meet a 450 px viewport: the first row fits, the second is cut off.
+    expect(playing.length).toBeGreaterThan(0)
+    expect(playing.length).toBeLessThan(visibleCards.length)
+    // Partly visible cards still load; only playback waits.
+    expect(visibleCards.some(card => card.props('deferMedia'))).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('plays every visible video during auto-scroll when hosts turn the limit off', async () => {
+    const { wrapper, visibleCards } = await autoScrollFeed({ duringAutoScroll: { fullyVisibleVideosOnly: false } })
+    expect(visibleCards.length).toBeGreaterThan(2)
+    expect(visibleCards.every(card => card.props('inViewport') === true)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('plays every visible video when auto-scroll is off', async () => {
+    const { wrapper, visibleCards } = await autoScrollFeed(undefined, false)
+    expect(visibleCards.every(card => card.props('inViewport') === true)).toBe(true)
+    wrapper.unmount()
+  })
 })

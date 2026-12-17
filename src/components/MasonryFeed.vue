@@ -9,7 +9,7 @@ import {
   type MasonryLayout,
 } from '../core/masonry'
 import { indexSnapshotsMatch, mergeOrderedIndices, projectMasonryViewportIndex, queryMasonryViewportIndex } from '../core/masonryViewportIndex'
-import { resolveMasonryMinColumnWidth, resolveMasonryOverscan, resolveMasonryScrollMedia } from '../core/masonryOptions'
+import { resolveMasonryAutoScrollMedia, resolveMasonryMinColumnWidth, resolveMasonryOverscan, resolveMasonryScrollMedia } from '../core/masonryOptions'
 import type { VibeItemId } from '../types'
 import GalleryScrollbar from './GalleryScrollbar.vue'
 import FeedFooter from './FeedFooter.vue'
@@ -173,6 +173,10 @@ const showLoadMore = computed(() => (
 ))
 
 const viewportIndices = computed(() => new Set(viewportIndexSnapshot.value))
+const autoScrolling = computed(() => props.state?.autoScroll.enabled === true && !props.state.autoScroll.paused)
+// Auto-scroll keeps cards moving through the edges, so partly visible videos would start and stop constantly.
+const playableIndices = computed(() => autoScrolling.value && resolveMasonryAutoScrollMedia(props.masonry).fullyVisibleVideosOnly
+  ? new Set(fullyVisibleIndexSnapshot.value) : viewportIndices.value)
 const mountBatches = useMasonryMountBatches(overscanIndexSnapshot, () => viewportIndices.value)
 const mountedIndexSnapshot = mountBatches.mountedIndices
 const onBackgroundClick = useMasonrySelection(() => props.items, () => viewportIndexSnapshot.value)
@@ -443,8 +447,8 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
           :media-card="mediaCard"
           :defer-media="deferringMedia || (!preparing && !viewportIndices.has(index))" :scrolling="scrolling"
           :media-loading-deferred="deferringMedia"
-          :auto-scrolling="state?.autoScroll.enabled && !state.autoScroll.paused"
-          :in-viewport="!pausingVideos && !preparing && viewportIndices.has(index)"
+          :auto-scrolling="autoScrolling"
+          :in-viewport="!pausingVideos && !preparing && playableIndices.has(index)"
           :item="item"
           :position="cardPosition(item, index, items.length, preparing ? preparedStyle : itemStyle(index))"
           :interactive="!preparing"
