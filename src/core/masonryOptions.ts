@@ -4,9 +4,21 @@ export interface VibeMasonryOverscanOptions {
   viewportMultiplier?: number
 }
 
+export interface VibeMasonryScrollMediaOptions {
+  /** Pause visible videos on their current frame while the user scrolls. Defaults to true. */
+  pauseVideos?: boolean
+  /**
+   * Hold new media sources, video preloading, grouped-post preloading and
+   * visibility callbacks until the scroll settles. Defaults to true.
+   */
+  deferMediaLoading?: boolean
+}
+
 export interface VibeMasonryOptions {
   /** Extra scrollable space after the cards, in CSS pixels. Defaults to zero. */
   bottomSpacePx?: number
+  /** Media behavior during wheel, touch, keyboard and scrollbar scrolling. Auto-scroll is unaffected. */
+  duringScroll?: VibeMasonryScrollMediaOptions
   /** Remaining scroll distance that triggers pagination. Defaults to 240. */
   loadMoreThresholdPx?: number
   minColumnWidth?: number
@@ -21,6 +33,15 @@ export function resolveMasonryMinColumnWidth(
   options: VibeMasonryOptions | undefined,
 ): number {
   return options?.minColumnWidth ?? DEFAULT_MASONRY_MIN_COLUMN_WIDTH
+}
+
+export function resolveMasonryScrollMedia(
+  options: VibeMasonryOptions | undefined,
+): Required<VibeMasonryScrollMediaOptions> {
+  return {
+    pauseVideos: options?.duringScroll?.pauseVideos ?? true,
+    deferMediaLoading: options?.duringScroll?.deferMediaLoading ?? true,
+  }
 }
 
 export function resolveMasonryOverscan(
@@ -48,6 +69,13 @@ export function validateMasonryOptions(options?: VibeMasonryOptions): void {
     throw new TypeError(
       'Vibe masonry minColumnWidth must be a positive number.',
     )
+  }
+
+  for (const property of ['pauseVideos', 'deferMediaLoading'] as const) {
+    const value = options?.duringScroll?.[property]
+    if (value !== undefined && typeof value !== 'boolean') {
+      throw new TypeError(`Vibe masonry duringScroll.${property} must be a boolean.`)
+    }
   }
 
   const overscan = options?.overscan

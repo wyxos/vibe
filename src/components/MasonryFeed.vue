@@ -9,7 +9,7 @@ import {
   type MasonryLayout,
 } from '../core/masonry'
 import { indexSnapshotsMatch, mergeOrderedIndices, projectMasonryViewportIndex, queryMasonryViewportIndex } from '../core/masonryViewportIndex'
-import { resolveMasonryMinColumnWidth, resolveMasonryOverscan } from '../core/masonryOptions'
+import { resolveMasonryMinColumnWidth, resolveMasonryOverscan, resolveMasonryScrollMedia } from '../core/masonryOptions'
 import type { VibeItemId } from '../types'
 import GalleryScrollbar from './GalleryScrollbar.vue'
 import FeedFooter from './FeedFooter.vue'
@@ -49,6 +49,9 @@ provideCardRegionReveal()
 const masonryElement = shallowRef<HTMLElement | null>(null)
 const { scrolling, onScrollbarDragChange, onScrollIntent, recordScroll } = useMasonryScrollMedia(galleryElement, measureViewport)
 watch(scrolling, (active) => emit('scrollChange', active), { flush: 'sync' })
+const scrollMedia = computed(() => resolveMasonryScrollMedia(props.masonry))
+const pausingVideos = computed(() => scrolling.value && scrollMedia.value.pauseVideos)
+const deferringMedia = computed(() => scrolling.value && scrollMedia.value.deferMediaLoading)
 const masonryWidth = shallowRef(0)
 const masonryGap = shallowRef(MIN_GAP)
 const galleryViewportHeight = shallowRef(0)
@@ -270,7 +273,7 @@ useMasonryMediaVisibility({
   onFullyVisible: (postId, mediaIndex) => emit('fullyVisible', postId, mediaIndex),
   onVisible: (postId, mediaIndex) => emit('visible', postId, mediaIndex),
   previewStates: () => props.previewStates,
-  scrolling: () => scrolling.value,
+  scrolling: () => deferringMedia.value,
   visibleIndices: () => viewportIndexSnapshot.value,
 })
 const cardPosition = createCardPositions()
@@ -438,9 +441,10 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
           :card-footer="cardFooter"
           :card-header="cardHeader"
           :media-card="mediaCard"
-          :defer-media="scrolling || (!preparing && !viewportIndices.has(index))" :scrolling="scrolling"
+          :defer-media="deferringMedia || (!preparing && !viewportIndices.has(index))" :scrolling="scrolling"
+          :media-loading-deferred="deferringMedia"
           :auto-scrolling="state?.autoScroll.enabled && !state.autoScroll.paused"
-          :in-viewport="!scrolling && !preparing && viewportIndices.has(index)"
+          :in-viewport="!pausingVideos && !preparing && viewportIndices.has(index)"
           :item="item"
           :position="cardPosition(item, index, items.length, preparing ? preparedStyle : itemStyle(index))"
           :interactive="!preparing"

@@ -98,4 +98,5 @@ export type { VibePageReplacementOptions } from './core/pageReplacement'
 export type {
   VibeMasonryOptions,
   VibeMasonryOverscanOptions,
+  VibeMasonryScrollMediaOptions,
 } from './core/masonryOptions'

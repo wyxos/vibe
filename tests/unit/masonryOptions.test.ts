@@ -4,6 +4,7 @@ import {
   DEFAULT_MASONRY_MIN_COLUMN_WIDTH,
   resolveMasonryMinColumnWidth,
   resolveMasonryOverscan,
+  resolveMasonryScrollMedia,
   validateMasonryOptions,
 } from '@/core/masonryOptions'
 import { createVibe } from '@/index'
@@ -32,6 +33,14 @@ describe('masonry options', () => {
     element.scrollTop = 459
     expect(isNearFeedBottom(element)).toBe(false)
   })
+  it('pauses videos and defers media during user scrolling unless turned off', () => {
+    expect(resolveMasonryScrollMedia(undefined)).toEqual({ pauseVideos: true, deferMediaLoading: true })
+    expect(resolveMasonryScrollMedia({ duringScroll: { pauseVideos: false } }))
+      .toEqual({ pauseVideos: false, deferMediaLoading: true })
+    expect(() => validateMasonryOptions({ duringScroll: { deferMediaLoading: 'no' as unknown as boolean } }))
+      .toThrow('Vibe masonry duringScroll.deferMediaLoading must be a boolean.')
+  })
+
   it('resolves an opt-in minimum column width without changing the default', () => {
     expect(resolveMasonryMinColumnWidth(undefined))
       .toBe(DEFAULT_MASONRY_MIN_COLUMN_WIDTH)

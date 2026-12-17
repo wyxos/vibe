@@ -63,6 +63,7 @@ const props = defineProps<{
   reelControlsTarget?: HTMLElement | null
   reelAudioState?: VibeReelAudioState
   scrolling?: boolean
+  mediaLoadingDeferred?: boolean
   autoScrolling?: boolean
   stationaryReelControls?: boolean
   total: number | null
@@ -138,7 +139,7 @@ const { effectivePreviewState, failSourceAttempt, imageElement, markSourceReady,
   previewState: () => props.previewState,
 })
 useVisiblePostPreload({
-  inViewport: () => props.inViewport === true,
+  inViewport: () => props.inViewport === true && !props.deferMedia,
   item: () => props.item,
   layout: () => props.layout,
   mediaCard: () => props.mediaCard,
@@ -199,7 +200,7 @@ const {
   mediaIndex: () => normalizedMediaIndex.value,
   onChange: (mediaIndex) => emit('mediaChange', mediaIndex),
 })
-const { imageLoading, mediaIsTimed, timedMediaPreload } = useMediaLoading({ active: () => props.active, fetchPriority: () => props.fetchPriority, layout: () => props.layout, mediaSource: () => mediaSrc.value, mediaType: () => mediaType.value, mediaElement, playbackAllowed: () => timedMediaPlaybackAllowed.value, preparing: () => props.preparing === true, scrolling: () => props.scrolling === true })
+const { imageLoading, mediaIsTimed, timedMediaPreload } = useMediaLoading({ active: () => props.active, fetchPriority: () => props.fetchPriority, layout: () => props.layout, mediaSource: () => mediaSrc.value, mediaType: () => mediaType.value, mediaElement, playbackAllowed: () => timedMediaPlaybackAllowed.value, preparing: () => props.preparing === true, scrolling: () => props.mediaLoadingDeferred === true })
 const usesStationaryReelControls = computed(() => props.layout === 'reel'
   && props.stationaryReelControls === true)
 const mediaControlsVisible = computed(() => (
