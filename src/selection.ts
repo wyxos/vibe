@@ -28,6 +28,8 @@ export interface VibeSelectionOptions {
   toolbar?: 'always' | 'selection' | 'hidden'
   /** Clear selection on an unmodified primary click in empty masonry space. Disabled by default. */
   clearOnBackgroundClick?: boolean
+  /** Ctrl/Meta toggles, Shift ranges and mouse box selection in masonry and list feeds. */
+  desktopSelection?: boolean
   initialIds?: readonly VibeItemId[]
   onChange?: (selection: VibeSelectionSnapshot) => void
   actions?: readonly VibeSelectionAction[]

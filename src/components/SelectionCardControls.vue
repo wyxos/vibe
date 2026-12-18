@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
     <label v-if="showCheckbox" class="vibe-selection-check">
       <input
         type="checkbox" :checked="selected" :aria-label="`Select ${label}`"
-        :disabled="controller.state.busy" @change="controller.toggle(item.postId)"
+        :disabled="controller.state.busy" @click="controller.toggle(item.postId)"
       >
     </label>
     <div v-if="arranging" class="vibe-selection-move-controls">

@@ -131,6 +131,8 @@ export function useShowcase(target: Ref<HTMLElement | null>) {
       target: element, layout: feedLayout.value, infiniteScroll: true, initialPage,
       selection: {
         initialIds: selectedIds,
+        desktopSelection: true,
+        clearOnBackgroundClick: true,
         getLabel: (item) => (item as ShowcaseItem).title,
         actions: [{ id: 'copy-selection', label: 'Copy selected IDs',
           run: async (ids) => { await navigator.clipboard.writeText(ids.map(String).join('\n')) } }],

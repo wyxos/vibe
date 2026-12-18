@@ -179,7 +179,7 @@ const playableIndices = computed(() => autoScrolling.value && resolveMasonryAuto
   ? new Set(fullyVisibleIndexSnapshot.value) : viewportIndices.value)
 const mountBatches = useMasonryMountBatches(overscanIndexSnapshot, () => viewportIndices.value)
 const mountedIndexSnapshot = mountBatches.mountedIndices
-const onBackgroundClick = useMasonrySelection(() => props.items, () => viewportIndexSnapshot.value)
+const { events, boxStyle, preview } = useMasonrySelection(props, viewportIndexSnapshot, masonryElement, masonryLayout)
 
 const replacement = usePreparedMasonryReplacement(props, {
   width: () => masonryWidth.value, viewportHeight: () => galleryViewportHeight.value,
@@ -425,7 +425,7 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
       :aria-hidden="suspended || undefined"
       :inert="suspended || undefined"
       @scroll.passive="onScroll"
-      @click="onBackgroundClick"
+      v-bind="events"
     >
       <section
         ref="masonryElement"
@@ -438,6 +438,7 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
           v-for="({ fetchPriority, item, index, preparing, preparedStyle }) in visibleItems"
           :key="item.postId"
           class="masonry-item"
+          :data-box-hit="!preparing && preview(index) || undefined"
           :preparing="preparing"
           :entering="!preparing && enteringPostIds.has(item.postId)"
           :leaving="leavingPostIds.has(item.postId)"
@@ -466,6 +467,7 @@ defineExpose({ getScrollElement, loadIfNearBottom, prepareItemReplacement: repla
       <div v-if="masonry?.bottomSpacePx" class="masonry-bottom-space" aria-hidden="true"
         :style="{ flex: `0 0 ${masonry.bottomSpacePx}px` }" />
     </main>
+    <div v-if="boxStyle" class="vibe-selection-box" aria-hidden="true" :style="boxStyle" />
 
     <div
       v-if="feedFooter || isLoadingMore || nextPageError || (hasNext && showLoadMore) || (!hasNext && canRetryEnd)"

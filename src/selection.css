@@ -1,3 +1,21 @@
+.vibe-selection-box {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1px solid var(--vibe-selection-focus, #38bdf8);
+  background: color-mix(in srgb, var(--vibe-selection-focus, #38bdf8) 20%, transparent);
+}
+[data-box-hit]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--vibe-selection-focus, #38bdf8);
+}
+
 .vibe-surface--selection { display: flex; flex-direction: column; }
 .vibe-surface--selection > .masonry-feed-shell,
 .vibe-surface--selection > .reel-layout,
