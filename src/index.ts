@@ -8,6 +8,8 @@ export type {
 } from './selection'
 
 export { createVibe } from './core/createVibe'
+export { createVibeBackgroundFill } from './core/backgroundFill'
+export type { VibeBackgroundFillOptions, VibeBackgroundFillState } from './core/backgroundFill'
 export type {
   CreateVibeOptions,
   VibeAutoScrollOptions,
