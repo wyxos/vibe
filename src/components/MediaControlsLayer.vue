@@ -16,6 +16,7 @@ const props = defineProps<{
   mediaType: 'audio' | 'video' | 'image'
   muted: boolean
   playing: boolean
+  loading?: boolean
   playbackRate: number
   volume: number
   options?: VibeMediaControlsOptions
@@ -58,7 +59,7 @@ function reveal(event: PointerEvent) {
         :inert="hidden || undefined" :aria-hidden="hidden || undefined"
         :data-control-post-id="stationary ? postId : undefined"
         :current-time="currentTime" :duration="duration" :layout="layout"
-        :media-type="mediaType" :muted="muted" :playing="playing"
+        :media-type="mediaType" :muted="muted" :playing="playing" :loading="loading"
         :playback-rate="playbackRate" :volume="volume"
         :options="options" :actions="actions" :media="context"
         @pointermove="reveal" @pointerdown="activity.onPointerDown"

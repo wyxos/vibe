@@ -57,6 +57,7 @@ export type {
   VibeLifecycle,
   VibeFrontendAutofillOptions,
   VibeMediaAsset,
+  VibeExternalPlayback,
   VibeMediaCardOptions,
   VibeMediaControlAction,
   VibeMediaControlsDrawerProps,

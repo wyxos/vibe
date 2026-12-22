@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, Disc3 } from 'lucide-vue-next'
-import { computed, nextTick, shallowRef, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import SelectionCardControls from './SelectionCardControls.vue'
 import { useSelectionContext } from './useSelectionContext'
 import {
-  audioCoverVariant,
   clampMediaIndex,
   mediaAssetAt,
   mediaAssets,
   mediaPlaybackVariantForSource,
   mediaVariantForSource,
 } from '../core/mediaAsset'
+import { externalPlayback } from '../core/externalPlayback'
 import type { MediaFailure } from '../core/mediaFailure'
 import { resolveMediaType } from '../core/mediaType'
 import {
@@ -31,6 +31,7 @@ import { useCardPositionBinding, type CardPosition } from './cardPosition'
 import MediaError from './MediaError.vue'
 import MediaControlsLayer from './MediaControlsLayer.vue'
 import MediaContextOverlay from './MediaContextOverlay.vue'
+import { useAudioCover } from './useAudioCover'
 import { useMediaCarouselNavigation } from './useMediaCarouselNavigation'
 import { useVisiblePostPreload } from './useVisiblePostPreload'
 import { useMediaLoading } from './useMediaLoading'
@@ -113,14 +114,17 @@ const mediaType = computed(() => resolveMediaType(
 ))
 const mediaWidth = computed(() => mediaVariant.value.width)
 const mediaHeight = computed(() => mediaVariant.value.height)
-const audioCover = computed(() => audioCoverVariant(mediaItem.value))
-const audioCoverIdentity = computed(() => `${props.item.postId}:${normalizedMediaIndex.value}:${audioCover.value?.src ?? ''}`)
+const { identity: audioCoverIdentity, onError: onAudioCoverError, visible: visibleAudioCover } = useAudioCover({
+  mediaIndex: () => normalizedMediaIndex.value, mediaItem: () => mediaItem.value, postId: () => props.item.postId,
+  onFailed: (src) => {
+    emit('mediaError', { mediaIndex: normalizedMediaIndex.value, source: 'preview', src })
+    if (props.layout !== 'reel') markSourceReady()
+  },
+})
 const sourceIdentity = computed<string | null>((previous) => {
   const identity = JSON.stringify([audioCoverIdentity.value, props.mediaSource ?? 'preview', mediaSrc.value, mediaType.value])
   return !props.deferMedia || previous === identity ? identity : null
 })
-const audioCoverFailed = shallowRef(false)
-const visibleAudioCover = computed(() => audioCoverFailed.value ? null : audioCover.value)
 const { effectivePreviewState, failSourceAttempt, imageElement, markSourceReady,
   noteSourceActivity, retrySource, retrying, sourceGeneration, mediaElement }
   = useMediaReadiness({
@@ -152,6 +156,12 @@ const { blocked: videoMotionBlocked, element: cardElement } = useCardVideoMotion
   entering: () => props.entering, preparing: () => props.preparing === true, leaving: () => props.leaving === true,
   identity: () => `${props.item.postId}:${normalizedMediaIndex.value}:${mediaSrc.value}`,
 })
+const controlsContext = computed(() => ({
+  item: props.item, mediaIndex: normalizedMediaIndex.value, mediaItem: mediaItem.value,
+  mediaSource: props.mediaSource ?? 'preview',
+}))
+const activeReel = () => props.layout === 'reel' && props.active === true
+const external = computed(() => activeReel() ? externalPlayback(props.mediaCard, controlsContext.value) : undefined)
 const positionBinding = useCardPositionBinding(cardElement, () => props.position, () => props.layout !== 'reel')
 const {
   currentTime: timedMediaCurrentTime,
@@ -173,6 +183,7 @@ const {
   setPlaybackRate,
 } = useTimedMediaCard({
   active: () => props.active,
+  external: () => external.value,
   inViewport: () => props.inViewport === true && !videoMotionBlocked.value,
   layout: () => props.layout,
   mediaCard: () => props.mediaCard,
@@ -212,42 +223,28 @@ const mediaControlsVisible = computed(() => (
     || Boolean(props.active && props.reelControlsTarget)
   )
 ))
+const playable = computed(() => mediaIsTimed.value || external.value !== undefined)
 const mediaControlsKey = computed(() => (
   `${props.item.postId}:${normalizedMediaIndex.value}:${mediaSrc.value}`
 ))
 const controlsActivity = useReelControlsVisibility()
-const controlsContext = computed(() => ({
-  item: props.item, mediaIndex: normalizedMediaIndex.value, mediaItem: mediaItem.value,
-  mediaSource: props.mediaSource ?? 'preview',
-}))
 const controlsHidden = computed(() => props.layout === 'reel' && controlsActivity.hidden.value
-  && (!mediaIsTimed.value || timedMediaIsPlaying.value))
+  && (!playable.value || timedMediaIsPlaying.value))
 function revealTimedControls(event?: PointerEvent) {
   if (event && !controlsActivity.pointerMoved(event)) return
   if (props.layout === 'reel' && props.active) controlsActivity.reveal()
 }
-const activeReel = () => props.layout === 'reel' && props.active === true
 const zoom = useReelZoom(() => activeReel() && effectivePreviewState.value === 'ready', () => mediaControlsKey.value, {
   onWheel: onMediaWheel, onTouchStart: onMediaTouchStart, onTouchEnd: onMediaTouchEnd,
 })
 const reelClick = useReelFullscreenGesture(() => {
   const wasHidden = controlsHidden.value
   revealTimedControls()
-  if (!wasHidden && mediaIsTimed.value) void toggleTimedMediaPlayback()
+  if (!wasHidden && playable.value) void toggleTimedMediaPlayback()
 }, () => mediaControlsKey.value, activeReel)
 function onReelMediaClick(event: MouseEvent) {
-  if (activeReel()) reelClick(event, mediaIsTimed.value)
+  if (activeReel()) reelClick(event, playable.value)
 }
-function onAudioCoverError(event: Event): void {
-  const target = event.currentTarget as HTMLImageElement
-  if (target.dataset.coverIdentity !== audioCoverIdentity.value || audioCoverFailed.value) return
-  emit('mediaError', { mediaIndex: normalizedMediaIndex.value, source: 'preview', src: audioCover.value?.src ?? '' })
-  audioCoverFailed.value = true
-  if (props.layout !== 'reel') markSourceReady()
-}
-watch(audioCoverIdentity, () => {
-  audioCoverFailed.value = false
-})
 watch(
   [isAudio, () => props.layout, visibleAudioCover, sourceIdentity],
   ([audio, layout, cover, identity]) => {
@@ -437,11 +434,11 @@ watch(
         <button v-if="zoom.zoomed.value" type="button" class="vibe-media-fit" aria-label="Fit media" @click.stop="zoom.fit">Fit</button>
 
         <MediaControlsLayer
-          :visible="mediaControlsVisible" :identity="mediaControlsKey" :options="mediaCard?.controls"
-          :context="controlsContext"
+          :visible="mediaControlsVisible" :identity="mediaControlsKey" :context="controlsContext"
+          :options="external ? { ...mediaCard?.controls, playbackRates: [] } : mediaCard?.controls" :loading="external?.loading"
           :stationary="usesStationaryReelControls" :target="reelControlsTarget" :post-id="item.postId"
           :current-time="timedMediaCurrentTime" :duration="timedMediaDuration" :layout="layout"
-          :media-type="isAudio ? 'audio' : mediaIsTimed ? 'video' : 'image'" :muted="timedMediaIsMuted"
+          :media-type="isAudio || external ? 'audio' : mediaIsTimed ? 'video' : 'image'" :muted="timedMediaIsMuted"
           :playing="timedMediaIsPlaying" :playback-rate="timedMediaPlaybackRate" :volume="timedMediaVolume"
           @playback-rate-change="setPlaybackRate" @seek="seekTimedMedia"
           @toggle-mute="toggleTimedMediaMute" @toggle-playback="toggleTimedMediaPlayback"

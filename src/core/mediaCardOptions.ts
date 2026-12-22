@@ -13,7 +13,27 @@ export interface VibeMediaControlAction {
   onSelect: () => void
 }
 
+/** A player the consumer runs for media Vibe cannot load itself, such as a protected stream. */
+export interface VibeExternalPlayback {
+  /** Seconds. */
+  currentTime: number
+  /** Seconds. Seeking stays disabled while this is 0. */
+  duration: number
+  playing: boolean
+  /** Playback was requested and has not started yet. */
+  loading?: boolean
+  /** Playback reached the end. Auto-advance continues when this becomes true. */
+  ended?: boolean
+  seek: (time: number) => void
+  togglePlayback: () => void
+}
+
 export interface VibeMediaControlsOptions {
+  /**
+   * Show audio controls on the active reel image, such as a track's cover, and drive the returned player.
+   * Return reactive values. Volume and mute use the shared reel audio state.
+   */
+  playback?: (media: VibeMediaOverlayProps) => VibeExternalPlayback | undefined
   /** Replace the phone drawer content. Vibe retains the modal and dismissal lifecycle. */
   drawer?: { component: Component; class?: string }
   showMute?: boolean

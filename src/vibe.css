@@ -79,7 +79,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .vibe-reel-overlay[data-reel-entry] .reel-layout-main { transition: none; }
-  .vibe-reel-entry-spinner-ring { animation: none; }
+  .vibe-reel-entry-spinner-ring, .media-control-spinner { animation: none; }
 }
 
 .reel-layout {
@@ -776,6 +776,8 @@
 .media-control-button:hover { background: rgb(38 38 38 / 30%); transform: scale(1.04); }
 .media-controls-audio .media-control-button:hover { background: rgb(255 255 255 / 16%); }
 .media-control-button:active { transform: scale(0.92); }
+.media-control-button:disabled { cursor: progress; transform: none; }
+.media-control-spinner { animation: vibe-reel-loading 0.8s linear infinite; }
 .media-control-button:focus-visible,
 .media-control-range:focus-visible,
 .media-control-option:focus-visible { outline: 2px solid #f5f5f5; outline-offset: 2px; }

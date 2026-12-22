@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pause, Play, Settings, Volume2, VolumeX, X } from 'lucide-vue-next'
+import { LoaderCircle, Pause, Play, Settings, Volume2, VolumeX, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch, type CSSProperties } from 'vue'
 import type { VibeLayout, VibeMediaControlAction, VibeMediaControlsDrawerProps, VibeMediaControlsOptions, VibeMediaOverlayProps, VibeMediaType } from '../types'
 import ReelPlaybackMenu from './ReelPlaybackMenu.vue'
@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
   mediaType: Extract<VibeMediaType, 'audio' | 'video' | 'image'>
   muted: boolean
   playing: boolean
+  loading?: boolean
   volume: number
   playbackRate?: number
   options?: VibeMediaControlsOptions
@@ -178,9 +179,11 @@ const volumeStyle = computed<CSSProperties>(() => ({
         v-if="mediaType !== 'image'"
         type="button" class="media-control-button media-control-playback"
         :aria-label="playing ? `Pause ${mediaLabel}` : `Play ${mediaLabel}`"
-        :title="playing ? 'Pause' : 'Play'" @click="emit('togglePlayback')"
+        :title="playing ? 'Pause' : 'Play'" :disabled="loading" :aria-busy="loading || undefined"
+        @click="emit('togglePlayback')"
       >
-        <Pause v-if="playing" :size="18" fill="currentColor" />
+        <LoaderCircle v-if="loading" class="media-control-spinner" :size="18" />
+        <Pause v-else-if="playing" :size="18" fill="currentColor" />
         <Play v-else :size="18" fill="currentColor" />
       </button>
       <div v-if="mediaType !== 'image'" class="media-controls-audio">

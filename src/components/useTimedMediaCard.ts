@@ -1,6 +1,7 @@
-import { shallowRef, watch, type Ref } from 'vue'
+import { computed, shallowRef, watch, type Ref } from 'vue'
 
 import type {
+  VibeExternalPlayback,
   VibeLayout,
   VibeMediaCardOptions,
   VibeReelAudioState,
@@ -11,6 +12,7 @@ import { emitMediaPlaybackDiagnostic } from './mediaPlaybackDiagnostic'
 
 interface TimedMediaCardOptions {
   active: () => boolean | undefined
+  external?: () => VibeExternalPlayback | undefined
   inViewport: () => boolean
   layout: () => VibeLayout
   mediaCard: () => VibeMediaCardOptions | undefined
@@ -85,6 +87,11 @@ export function useTimedMediaCard(options: TimedMediaCardOptions) {
   }
 
   function seek(time: number): void {
+    const external = options.external?.()
+    if (external) {
+      if (Number.isFinite(time)) external.seek(Math.min(finiteMediaValue(external.duration), Math.max(0, time)))
+      return
+    }
     const media = options.mediaElement.value
     if (!media || !Number.isFinite(time)) return
     media.currentTime = Math.min(finiteMediaValue(media.duration), Math.max(0, time))
@@ -98,6 +105,11 @@ export function useTimedMediaCard(options: TimedMediaCardOptions) {
   }
 
   async function togglePlayback(): Promise<void> {
+    const external = options.external?.()
+    if (external) {
+      if (!external.loading) external.togglePlayback()
+      return
+    }
     const media = options.mediaElement.value
     if (!media || !playbackAllowed.value) return
     if (isPlaying.value) {
@@ -121,12 +133,17 @@ export function useTimedMediaCard(options: TimedMediaCardOptions) {
     playbackRate.value = 1
   }, { flush: 'sync' })
 
+  watch(() => options.external?.()?.ended === true, (ended) => { if (ended) options.onEnded() })
+
   return {
-    currentTime,
-    duration,
+    currentTime: computed(() => options.external?.()?.currentTime ?? currentTime.value),
+    duration: computed(() => options.external?.()?.duration ?? duration.value),
     effectiveMuted,
     isMuted,
-    isPlaying,
+    isPlaying: computed({
+      get: () => options.external?.()?.playing ?? isPlaying.value,
+      set: (playing) => { isPlaying.value = playing },
+    }),
     onEnded,
     onLoadedMetadata,
     onPlaying,

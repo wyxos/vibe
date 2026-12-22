@@ -2,9 +2,8 @@
 import type { MediaFailure } from '../core/mediaFailure'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch, type CSSProperties } from 'vue'
 import { isNearFeedBottom, type ReelFeedProps } from '../core/feed'
-import { mediaAssetAt, mediaAssets, mediaPlaybackVariantForSource,
-  mediaStateKey } from '../core/mediaAsset'
-import { isTimedMedia } from '../core/mediaType'
+import { mediaAssets, mediaStateKey } from '../core/mediaAsset'
+import { waitsForMediaEnd } from '../core/externalPlayback'
 import { transitionReelScroll } from '../core/reelScrollTransition'
 import { useReelPreviewOptions } from '../core/reelPreviews'
 import type { VibeItemId, VibeReelAudioState } from '../types'
@@ -75,18 +74,10 @@ const activePreviewState = computed(() => {
   if (postId === undefined) return 'loading'
   return props.previewStates.get(mediaStateKey(postId, activeMediaIndex.value)) ?? 'loading'
 })
-const activeMedia = computed(() => activeItem.value
-  ? mediaAssetAt(activeItem.value, activeMediaIndex.value)
-  : null)
-const activeMediaVariant = computed(() => activeMedia.value
-  ? mediaPlaybackVariantForSource(activeMedia.value, props.mediaSource ?? 'preview')
-  : null)
 const activeMediaWaitsForEnd = computed(() => (
   activePreviewState.value === 'ready'
-  && Boolean(activeMediaVariant.value && isTimedMedia(
-    activeMediaVariant.value.type,
-    activeMediaVariant.value.src,
-  ))
+  && activeItem.value !== undefined
+  && waitsForMediaEnd(props.mediaCard, activeItem.value, activeMediaIndex.value, props.mediaSource)
 ))
 const autoAdvanceKey = computed(() => [
   activePostId.value,
