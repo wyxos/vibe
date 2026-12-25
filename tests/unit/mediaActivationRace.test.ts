@@ -142,6 +142,7 @@ describe('background preload handoff', () => {
       mediaSource: () => '/synthetic.mp4',
       mediaType: () => 'video',
       mediaElement: shallowRef(media),
+      onLoadRequestChange: () => undefined,
       playbackAllowed: () => playbackAllowed.value,
     }))
     return { scope, priority, playbackAllowed }

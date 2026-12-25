@@ -126,9 +126,9 @@ const sourceIdentity = computed<string | null>((previous) => {
   return !props.deferMedia || previous === identity ? identity : null
 })
 const { effectivePreviewState, failSourceAttempt, imageElement, markSourceReady,
-  noteSourceActivity, retrySource, retrying, sourceGeneration, mediaElement }
+  noteSourceActivity, onLoadRequestChange, retrySource, retrying, sourceGeneration, mediaElement }
   = useMediaReadiness({
-  identity: () => sourceIdentity.value,
+  identity: () => sourceIdentity.value, loadRequested: () => loadRequested.value,
   mediaIndex: () => normalizedMediaIndex.value,
   onError: (mediaIndex, confirmedFailure) => {
     emit('error', mediaIndex)
@@ -211,7 +211,7 @@ const {
   mediaIndex: () => normalizedMediaIndex.value,
   onChange: (mediaIndex) => emit('mediaChange', mediaIndex),
 })
-const { imageLoading, mediaIsTimed, timedMediaPreload } = useMediaLoading({ active: () => props.active, fetchPriority: () => props.fetchPriority, layout: () => props.layout, mediaSource: () => mediaSrc.value, mediaType: () => mediaType.value, mediaElement, playbackAllowed: () => timedMediaPlaybackAllowed.value, preparing: () => props.preparing === true, scrolling: () => props.mediaLoadingDeferred === true })
+const { imageLoading, loadRequested, mediaIsTimed, timedMediaPreload } = useMediaLoading({ active: () => props.active, fetchPriority: () => props.fetchPriority, layout: () => props.layout, mediaSource: () => mediaSrc.value, mediaType: () => mediaType.value, mediaElement, onLoadRequestChange, playbackAllowed: () => timedMediaPlaybackAllowed.value, preparing: () => props.preparing === true, scrolling: () => props.mediaLoadingDeferred === true })
 const usesStationaryReelControls = computed(() => props.layout === 'reel'
   && props.stationaryReelControls === true)
 const mediaControlsVisible = computed(() => (

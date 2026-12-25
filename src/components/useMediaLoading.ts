@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, watch, type ShallowRef } from 'vue'
 
-import { isTimedMedia } from '../core/mediaType'
+import { isTimedMedia, resolveMediaType } from '../core/mediaType'
 import type { VibeLayout, VibeMediaType } from '../types'
 import { emitMediaPlaybackDiagnostic } from './mediaPlaybackDiagnostic'
 
@@ -11,6 +11,7 @@ interface MediaLoadingOptions {
   mediaSource: () => string
   mediaType: () => VibeMediaType | undefined
   mediaElement: ShallowRef<HTMLMediaElement | null>
+  onLoadRequestChange: () => void
   playbackAllowed: () => boolean
   preparing?: () => boolean
   scrolling?: () => boolean
@@ -30,6 +31,16 @@ export function useMediaLoading(options: MediaLoadingOptions) {
     if (options.fetchPriority() === 'high') return 'auto' as const
     return options.layout() !== 'reel' ? 'none' as const : 'metadata' as const
   })
+
+  const loadRequested = computed(() => {
+    const type = resolveMediaType(options.mediaType(), options.mediaSource())
+    // Audio outside the reel shows only its cover image.
+    if (type === 'image' || (type === 'audio' && options.layout() !== 'reel')) {
+      return imageLoading.value === 'eager'
+    }
+    return timedMediaPreload.value !== 'none' || options.playbackAllowed()
+  })
+  watch(loadRequested, () => options.onLoadRequestChange(), { flush: 'post' })
 
   watch(timedMediaPreload, (preload, previous) => {
     if (previous !== 'none' || preload === 'none') return
@@ -53,5 +64,5 @@ export function useMediaLoading(options: MediaLoadingOptions) {
     media.load()
   })
 
-  return { imageLoading, mediaIsTimed, timedMediaPreload }
+  return { imageLoading, loadRequested, mediaIsTimed, timedMediaPreload }
 }

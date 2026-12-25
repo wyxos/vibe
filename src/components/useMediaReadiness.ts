@@ -10,6 +10,8 @@ import type { MediaPreviewState } from '../core/mediaPreview'
 
 interface MediaReadinessOptions {
   identity: () => string | null
+  /** False while the browser is told to wait, such as for a card below the viewport. */
+  loadRequested: () => boolean
   mediaIndex: () => number
   onError: (mediaIndex: number, confirmedFailure: boolean) => void
   onReady: (mediaIndex: number) => void
@@ -27,6 +29,7 @@ export function useMediaReadiness(options: MediaReadinessOptions) {
   let watchdog: ReturnType<typeof setTimeout> | null = null
   let initialized = false
   let failureReported = false
+  let settled = false
   let disposed = false
 
   const effectivePreviewState = computed<MediaPreviewState>(() => {
@@ -48,12 +51,15 @@ export function useMediaReadiness(options: MediaReadinessOptions) {
 
   function armWatchdog(): void {
     clearWatchdog()
+    // A source that has not been asked to load cannot be late.
+    if (!options.loadRequested()) return
     watchdog = setTimeout(() => failSourceAttempt(), 15_000)
   }
 
   function markSourceReady(event?: Event): void {
     if (event && !eventIsCurrent(event)) return
     clearWatchdog()
+    settled = true
     sourcePending.value = false
     terminalError.value = false
     retrying.value = false
@@ -88,10 +94,11 @@ export function useMediaReadiness(options: MediaReadinessOptions) {
       void nextTick(reconcileCachedSource)
       return
     }
+    settled = true
     sourcePending.value = false
     terminalError.value = true
     retrying.value = false
-    // Lazy media may not have started: watchdog expiry alone must not request host repair.
+    // Slow storage is not a broken file: watchdog expiry alone must not request host repair.
     failureReported = Boolean(event) || confirmedFailure
     options.onError(options.mediaIndex(), failureReported)
   }
@@ -100,12 +107,17 @@ export function useMediaReadiness(options: MediaReadinessOptions) {
     if (retrying.value || effectivePreviewState.value !== 'error') return
 
     failureReported = false
+    settled = false
     sourceRetry.value = 0
     terminalError.value = true
     sourcePending.value = true
     retrying.value = true
     sourceGeneration.value += 1
     void nextTick(reconcileCachedSource)
+  }
+
+  function onLoadRequestChange(): void {
+    if (!settled) reconcileCachedSource()
   }
 
   function noteSourceActivity(event: Event): void {
@@ -116,6 +128,7 @@ export function useMediaReadiness(options: MediaReadinessOptions) {
     clearWatchdog()
     sourceGeneration.value += 1
     failureReported = false
+    settled = false
     sourceRetry.value = 0
     sourcePending.value = initialized || options.previewState() === 'loading'
     terminalError.value = false
@@ -132,6 +145,7 @@ export function useMediaReadiness(options: MediaReadinessOptions) {
     imageElement,
     markSourceReady,
     noteSourceActivity,
+    onLoadRequestChange,
     retrySource,
     retrying,
     sourceGeneration,
