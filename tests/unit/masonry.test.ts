@@ -19,6 +19,25 @@ function media(width: number | null, height: number | null): MasonryMediaDimensi
 }
 
 describe('calculated masonry layout', () => {
+  it('fills a row in order when its cards differ by a fraction of a pixel', () => {
+    // Nine columns of 16:9 video, two of them encoded a little taller.
+    const row = [3, 6]
+    const cards = Array.from({ length: 16 }, (_, index) => row.includes(index) ? media(1920, 1088) : media(1920, 1080))
+    const options = { gap: 12, minColumnWidth: 300 }
+    const layout = calculateMasonryLayout(cards, 2900, options)
+    expect(layout.columns).toBe(9)
+    const step = layout.items[1]!.x
+    expect(layout.items.map(({ x }) => Math.round(x / step))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 1, 2, 3, 4, 5, 6])
+    // Each card still sits exactly under the one above it.
+    expect(layout.items[12]!.y).toBe(layout.items[3]!.height + options.gap)
+    expect(continueMasonryLayout(cards, 2900, options, layout, 10)).toEqual(layout)
+  })
+
+  it('still prefers a column that is visibly shorter', () => {
+    const layout = calculateMasonryLayout([media(100, 100), media(100, 90), media(100, 100)], 210, { gap: 10, minColumnWidth: 100 })
+    expect(layout.items[2]!.x).toBe(110)
+  })
+
   it('returns only items intersecting the viewport and overscan', () => {
     const indices = calculateVisibleMasonryIndices([
       { x: 0, y: 0, width: 100, height: 200 },

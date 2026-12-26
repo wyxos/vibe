@@ -58,13 +58,13 @@ function itemAspectRatio(item: MasonryMediaDimensions): number {
   return height / width
 }
 
+/** Columns this close in height look level, so the next card goes to the first of them. */
+const LEVEL_COLUMNS_PX = 4
+
 function shortestColumn(columnHeights: number[]): number {
-  return columnHeights.reduce(
-    (shortest, height, index) => height < columnHeights[shortest]
-      ? index
-      : shortest,
-    0,
-  )
+  let shortest = Infinity
+  for (const height of columnHeights) if (height < shortest) shortest = height
+  return Math.max(0, columnHeights.findIndex((height) => height <= shortest + LEVEL_COLUMNS_PX))
 }
 
 export function calculateMasonryEntryOffset(
