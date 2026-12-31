@@ -15,6 +15,7 @@ import ReelAutoAdvanceProgress from './ReelAutoAdvanceProgress.vue'
 import ReelForwardStatus from './ReelForwardStatus.vue'
 import ReelPreviews from './ReelPreviews.vue'
 import { provideReelControlsVisibility } from './useReelControlsVisibility'
+import { useReelFullscreenChrome } from './useReelFullscreenChrome'
 import { useReelPlaybackOptions } from './useReelPlaybackOptions'
 import { useReelPreviewJump } from './useReelPreviewJump'
 const MEDIA_TRANSITION_MS = 300
@@ -35,7 +36,7 @@ const emit = defineEmits<{
   retryForward: []
 }>()
 const galleryElement = shallowRef<HTMLElement | null>(null)
-provideReelControlsVisibility(() => galleryElement.value)
+const controlsActivity = provideReelControlsVisibility(() => galleryElement.value)
 const fullscreen = useReelPlaybackOptions()?.fullscreen
 const reelControlsElement = shallowRef<HTMLElement | null>(null)
 const initialIndex = props.initialPostId === null || props.initialPostId === undefined
@@ -73,6 +74,10 @@ const activePreviewState = computed(() => {
   const postId = activePostId.value
   if (postId === undefined) return 'loading'
   return props.previewStates.get(mediaStateKey(postId, activeMediaIndex.value)) ?? 'loading'
+})
+const { attachFooter, attachHeader, onPointermove, region: chrome, shellStyle } = useReelFullscreenChrome({
+  activity: controlsActivity, fullscreen, gallery: () => galleryElement.value,
+  pinned: () => activePreviewState.value === 'error' || isFooterVisible.value,
 })
 const activeMediaWaitsForEnd = computed(() => (
   activePreviewState.value === 'ready'
@@ -357,14 +362,8 @@ onBeforeUnmount(() => {
   if (resizeReleaseTimer !== null) clearTimeout(resizeReleaseTimer)
 })
 defineExpose({
-  activeIndex,
-  activePostId,
-  changeActiveMedia,
-  loadIfNearBottom,
-  moveActivePost,
-  navigateToItem,
-  transitionActiveMedia,
-  transitionActivePost,
+  activeIndex, activePostId, changeActiveMedia, loadIfNearBottom, moveActivePost,
+  navigateToItem, transitionActiveMedia, transitionActivePost,
 })
 </script>
 <template>
@@ -374,10 +373,10 @@ defineExpose({
       'reel-shell--has-footer': Boolean(cardFooter),
       'reel-shell--has-header': Boolean(cardHeader),
     }"
-    data-layout-mode="reel">
+    :style="shellStyle" data-layout-mode="reel" @pointermove="onPointermove">
     <CardRegion
       v-if="cardHeader && activeItem && reelForward.status === 'idle'"
-      :item="activeItem"
+      :ref="attachHeader" v-bind="chrome" :item="activeItem"
       layout="reel"
       :position="activePosition(activeIndex, items.length)"
       :media-index="activeMediaIndex"
@@ -469,7 +468,7 @@ defineExpose({
 
     <CardRegion
       v-if="cardFooter && activeItem && reelForward.status === 'idle'"
-      :item="activeItem"
+      :ref="attachFooter" v-bind="chrome" :item="activeItem"
       layout="reel"
       :position="activePosition(activeIndex, items.length)"
       :media-index="activeMediaIndex"

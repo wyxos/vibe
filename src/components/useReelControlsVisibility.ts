@@ -1,9 +1,14 @@
-import { inject, nextTick, onBeforeUnmount, onMounted, provide, shallowRef, type InjectionKey } from 'vue'
+import {
+  computed, inject, nextTick, onBeforeUnmount, onMounted, provide, shallowReactive, shallowRef, type InjectionKey,
+} from 'vue'
 import { useReelPointerMovement } from './useReelPointerMovement'
 
 function createVisibility() {
   const hidden = shallowRef(false)
   const holds = new Set<symbol>()
+  /** Paused media shows its controls even when a new item inherits the hidden state. */
+  const paused = shallowReactive(new Set<symbol>())
+  const idle = computed(() => hidden.value && paused.size === 0)
   let deadline: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   const pointerMoved = useReelPointerMovement()
@@ -40,11 +45,11 @@ function createVisibility() {
   }
 
   onBeforeUnmount(() => { disposed = true; clearDeadline() })
-  return { hidden, ready, reveal, hold, release, pointerMoved }
+  return { hidden, idle, paused, ready, reveal, hold, release, pointerMoved }
 }
 
-type Visibility = ReturnType<typeof createVisibility>
-const key: InjectionKey<Visibility> = Symbol('reel-controls-visibility')
+export type ReelControlsVisibility = ReturnType<typeof createVisibility>
+const key: InjectionKey<ReelControlsVisibility> = Symbol('reel-controls-visibility')
 
 /** One visibility preference for the mounted reel, including virtualized items. */
 export function provideReelControlsVisibility(element?: () => HTMLElement | null) {

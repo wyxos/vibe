@@ -171,6 +171,7 @@ const {
   isPlaying: timedMediaIsPlaying,
   onEnded: onTimedMediaEnded,
   onLoadedMetadata: onTimedMediaLoadedMetadata,
+  onPause: onTimedMediaPause,
   onPlaying: onTimedMediaPlaying,
   playbackAllowed: timedMediaPlaybackAllowed,
   seek: seekTimedMedia,
@@ -344,7 +345,7 @@ watch(
               @timeupdate="syncTimedMediaState"
               @volumechange="syncTimedMediaState"
               @playing="onTimedMediaPlaying"
-              @pause="timedMediaIsPlaying = false"
+              @pause="onTimedMediaPause"
               @ended="onTimedMediaEnded"
               @error="failSourceAttempt"
             />
@@ -405,7 +406,7 @@ watch(
               @timeupdate="syncTimedMediaState"
               @volumechange="syncTimedMediaState"
               @playing="onTimedMediaPlaying"
-              @pause="timedMediaIsPlaying = false"
+              @pause="onTimedMediaPause"
               @ended="onTimedMediaEnded"
               @click="onReelMediaClick"
               @error="failSourceAttempt"

@@ -81,8 +81,13 @@ export function useTimedMediaCard(options: TimedMediaCardOptions) {
     options.onReady(event)
   }
 
-  function onEnded(): void {
-    isPlaying.value = false
+  // Browsers pause media as it ends. That is no pause to act on: the consumer may restart it.
+  function onPause(event: Event): void {
+    if (!(event.currentTarget as HTMLMediaElement).ended) isPlaying.value = false
+  }
+
+  function onEnded(event: Event): void {
+    if ((event.currentTarget as HTMLMediaElement).paused) isPlaying.value = false
     options.onEnded()
   }
 
@@ -146,6 +151,7 @@ export function useTimedMediaCard(options: TimedMediaCardOptions) {
     }),
     onEnded,
     onLoadedMetadata,
+    onPause,
     onPlaying,
     playbackAllowed,
     playbackRate,

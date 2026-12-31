@@ -33,11 +33,17 @@ const activity = useReelControlsVisibility()
 const paused = computed(() => props.visible && props.layout === 'reel' && props.mediaType !== 'image' && !props.playing)
 const hidden = computed(() => props.layout === 'reel' && activity.hidden.value && !paused.value)
 const playbackHold = Symbol('paused-playback')
+function resume() {
+  activity.paused.delete(playbackHold)
+  activity.release(playbackHold)
+}
 watch([paused, () => props.identity, () => props.playing], ([isPaused, identity], previous) => {
-  if (isPaused) activity.hold(playbackHold, previous?.[2] === true && previous[1] === identity)
-  else activity.release(playbackHold)
+  if (isPaused) {
+    activity.paused.add(playbackHold)
+    activity.hold(playbackHold, previous?.[2] === true && previous[1] === identity)
+  } else resume()
 }, { immediate: true })
-onBeforeUnmount(() => activity.release(playbackHold))
+onBeforeUnmount(resume)
 const actions = computed(() => props.visible && props.layout === 'reel'
   ? props.options?.actions?.(props.context)
   : undefined)
