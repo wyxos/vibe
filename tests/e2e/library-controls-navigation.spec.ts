@@ -26,6 +26,8 @@ for (const fullscreen of [false, true]) test(`stationary pointer preserves idle 
   await page.clock.runFor(800)
   await expect(reel).toHaveAttribute('data-active-post-id', 'covered-audio')
   await expect(controls).toHaveCount(1)
+  // The controls stay up until the audio is playing.
+  await expect(controls).toHaveClass(/idle-hidden/)
   await reel.locator('[data-post-id="covered-audio"] .media-card-media').dispatchEvent('pointermove', {
     pointerType: 'mouse', clientX: box.x + 351, clientY: box.y + 280,
     movementX: 0, movementY: 0,
